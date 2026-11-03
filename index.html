@@ -104,7 +104,7 @@
         }
     </style>
 </head>
-<body class="text-white min-h-screen transition-colors duration-500 pb-16" id="body-el" style="background-color: #00b140;">
+<body class="text-white min-h-screen transition-colors duration-500 pb-16" id="body-el" style="background-color: #020617;">
 
     <div id="app" class="flex flex-col min-h-screen">
         
@@ -193,28 +193,139 @@
             </div>
         </div>
 
-        <!-- Settings Modal -->
-        <div id="settings-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300">
-            <div class="bg-slate-900 border border-slate-700 rounded-2xl p-6 w-full max-w-lg shadow-2xl overflow-y-auto max-h-[90vh] transform scale-95 transition-transform duration-300" id="settings-panel">
-                <div class="mt-8 flex justify-end gap-2">
-                    <button id="btn-close-settings" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded text-slate-300 font-medium transition-colors">Close</button>
+        <!-- Scolia Home Live Auto-Scorer Link Modal -->
+        <div id="scolia-modal" class="fixed inset-0 z-[65] bg-black/80 backdrop-blur-md flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300">
+            <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl p-6 w-full max-w-2xl shadow-2xl transform scale-95 transition-transform duration-300 flex flex-col max-h-[92vh] overflow-y-auto custom-scrollbar" id="scolia-panel">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-cyan-950/80 border border-cyan-500/50 rounded-xl flex items-center justify-center text-cyan-400 shadow-lg shadow-cyan-950/50">
+                            <i data-lucide="radio" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                                Link Scolia Home Auto-Scorer
+                                <span class="bg-cyan-950 text-cyan-400 border border-cyan-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full uppercase">Realtime Bridge</span>
+                            </h3>
+                            <p class="text-xs text-slate-400">Stream scores, player names, tournament name, and win condition from Scolia Home.</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleScoliaModal(false)" class="text-slate-400 hover:text-white p-1 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Live Connection Status Strip -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-inner">
+                    <div class="flex items-center gap-2.5">
+                        <span id="scolia-status-dot" class="w-3 h-3 rounded-full bg-slate-600"></span>
+                        <div>
+                            <div class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                                <span id="scolia-status-text">Waiting for Scolia Stream...</span>
+                            </div>
+                            <div id="scolia-last-sync-label" class="text-[11px] text-slate-400">Room: <strong class="text-cyan-400 font-mono font-bold" id="scolia-room-label">------</strong> • Open game.scoliadarts.com</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="simulateScoliaUpdate(60)" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5" title="Test with a simulated 60 score">
+                            <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Test Sim
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Custom Header & Footer Labels for Scolia -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Tournament Name (Footer)</label>
+                        <input type="text" id="scolia-custom-tourney" value="${config.footerText}" placeholder="e.g. World Darts Championship" oninput="updateConfig('footerText', this.value); updateScoliaModalUI();" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-medium outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Match Title / Win Condition (Header)</label>
+                        <input type="text" id="scolia-custom-match" value="${config.matchTitle}" placeholder="e.g. First to 3 Sets" oninput="updateConfig('matchTitle', this.value); updateScoliaModalUI();" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-medium outline-none focus:border-cyan-500">
+                    </div>
+                </div>
+
+                <!-- Setup Methods -->
+                <div class="flex flex-col gap-4">
+                    <!-- Method 1: Bookmarklet (Recommended) -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-cyan-500/20 text-cyan-400 text-xs font-black px-2 py-0.5 rounded-full">Method 1</span>
+                                <h4 class="text-sm font-bold text-white uppercase tracking-wider">1-Click Bookmarklet (Instant • Recommended)</h4>
+                            </div>
+                            <span class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">No Install Required</span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            Drag the green button below directly to your browser's <strong>Bookmarks bar</strong>. When you are on <a href="https://game.scoliadarts.com" target="_blank" class="text-cyan-400 underline font-semibold">game.scoliadarts.com</a> playing a match, simply click the bookmark!
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-3 my-1">
+                            <a id="scolia-bookmarklet-link" href="#" onclick="event.preventDefault(); toggleAlert(true, 'Drag this button to your browser bookmarks bar! Then click it while on game.scoliadarts.com.');" class="bg-gradient-to-r from-cyan-600 via-emerald-600 to-cyan-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-extrabold text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl shadow-lg shadow-cyan-950/50 flex items-center gap-2 cursor-grab select-none transition-all active:scale-95 border border-cyan-400/30">
+                                <i data-lucide="bookmark-plus" class="w-4 h-4"></i> Drag Me: 🎯 Sync Scolia (${roomCode})
+                            </a>
+                            <button onclick="copyScoliaBookmarklet()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border border-slate-700">
+                                <i data-lucide="copy" class="w-3.5 h-3.5 text-cyan-400"></i> Copy Bookmarklet Code
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Method 2: Tampermonkey Userscript -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="bg-indigo-500/20 text-indigo-400 text-xs font-black px-2 py-0.5 rounded-full">Method 2</span>
+                                <h4 class="text-sm font-bold text-white uppercase tracking-wider">Tampermonkey / Violentmonkey Userscript</h4>
+                            </div>
+                            <span class="text-[10px] text-indigo-400 font-bold uppercase tracking-wider">Auto-Syncs on Page Load</span>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            For hands-free auto-sync every time you open Scolia without clicking a bookmark. Copy the script into Tampermonkey:
+                        </p>
+                        <div class="relative">
+                            <pre class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-[11px] text-slate-300 font-mono overflow-x-auto max-h-32 custom-scrollbar select-all" id="scolia-userscript-pre">// Loading script...</pre>
+                            <button onclick="copyScoliaUserscript()" class="absolute top-2 right-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold uppercase px-2.5 py-1 rounded shadow flex items-center gap-1">
+                                <i data-lucide="copy" class="w-3 h-3"></i> Copy Script
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Method 3: Direct Webhook / API Details -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="bg-slate-800 text-slate-400 text-xs font-black px-2 py-0.5 rounded-full">Developer</span>
+                            <h4 class="text-sm font-bold text-white uppercase tracking-wider">Custom Webhook / MQTT Stream</h4>
+                        </div>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            Broadcasting from your own script or Scolia API bridge? Send JSON payloads over MQTT to <code class="text-cyan-400 font-mono bg-slate-900 px-1.5 py-0.5 rounded">neon-darts-sync/room/${roomCode}</code> or via <code class="text-cyan-400 font-mono bg-slate-900 px-1.5 py-0.5 rounded">BroadcastChannel('darts_local_sync_${roomCode}')</code>:
+                        </p>
+                        <code class="bg-slate-900 p-2.5 rounded-lg text-[10px] text-emerald-400 font-mono leading-tight overflow-x-auto">
+                            { "scoliaSync": { "p1Name": "Alice", "p2Name": "Bob", "p1Score": 301, "p2Score": 410, "p1Legs": 1, "p2Legs": 0, "currentPlayer": 1, "matchTitle": "First to 3 Sets", "footerText": "Championship" } }
+                        </code>
+                    </div>
+                </div>
+
+                <div class="mt-5 flex justify-end">
+                    <button onclick="toggleScoliaModal(false)" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold transition-colors text-xs uppercase tracking-wider">Done</button>
                 </div>
             </div>
         </div>
 
         <!-- Main Content Root -->
-        <main class="flex-grow p-4 md:p-6 lg:p-8 max-w-7xl mx-auto w-full flex flex-col gap-8" id="main-content">
+        <main class="flex-grow p-4 md:p-6 lg:p-8 max-w-7xl mx-auto w-full flex flex-col gap-6" id="main-content">
             <!-- Rendered by JS -->
         </main>
 
         <!-- Footer -->
-        <footer class="p-2 text-center text-[25px] font-mono text-white/25 select-none mt-8">
-            Made by Alex "Neon Noodle" Rutenfrans & Kasimier "Kasito" Kars
+        <footer class="p-2 text-center text-xs font-mono text-slate-500 select-none mt-8">
+            Made by Alex "Neon Noodle" Rutenfrans &amp; Kasimier "Kasito" Kars
         </footer>
 
     </div>
 
     <script>
+        const IMPOSSIBLE_SCORES = new Set([163, 166, 169, 172, 173, 175, 176, 178, 179]);
+        const BOGEY_CHECKOUTS = new Set([159, 162, 163, 165, 166, 168, 169]);
+
         const CHECKOUTS = {
             170: "T20 T20 BULL", 167: "T20 T19 BULL", 164: "T20 T18 BULL", 161: "T20 T17 BULL",
             160: "T20 T20 D20", 158: "T20 T20 D19", 157: "T20 T19 D20", 156: "T20 T20 D18",
@@ -244,7 +355,7 @@
             63: "T13 D12", 62: "T10 D16", 61: "T15 D8", 60: "20 D20",
             59: "19 D20", 58: "18 D20", 57: "17 D20", 56: "16 D20",
             55: "15 D20", 54: "14 D20", 53: "13 D20", 52: "12 D20",
-            51: "19 D16", 50: "10 D20", 49: "17 D16", 48: "16 D16",
+            51: "19 D16", 50: "BULL", 49: "17 D16", 48: "16 D16",
             47: "15 D16", 46: "6 D20", 45: "13 D16", 44: "4 D20",
             43: "3 D20", 42: "6 D18", 41: "9 D16", 40: "D20",
             39: "7 D16", 38: "D19", 37: "5 D16", 36: "D18",
@@ -256,7 +367,7 @@
             15: "7 D4", 14: "D7", 13: "5 D4", 12: "D6",
             11: "3 D4", 10: "D5", 9: "1 D4", 8: "D4",
             7: "3 D2", 6: "D3", 5: "1 D2", 4: "D2",
-            3: "1 D1", 2: "D1",
+            3: "1 D1", 2: "D1"
         };
 
         let config = {
@@ -272,8 +383,8 @@
             tournamentFormat: 'group_stage',
             chromaColor: '#00b140',
             customHostUrl: localStorage.getItem('dartsCustomHost') || "",
-            matchTitle: "Click here to type a win condition",
-            footerText: "Click here to type the tournament name",
+            matchTitle: "First to 2 Sets",
+            footerText: "Darts Championship",
             colors: {
                 headerBg: '#0f0f0f',
                 headerText: '#ffffff',
@@ -296,8 +407,10 @@
             p2Sets: 0,
             p1TotalScored: 0,
             p1DartsThrown: 0,
+            p1MatchDartsThrown: 0,
             p2TotalScored: 0,
             p2DartsThrown: 0,
+            p2MatchDartsThrown: 0,
             startingPlayer: 1,
             currentPlayer: 1, 
             lastTurnScore: null,
@@ -315,12 +428,14 @@
         let roomCode = generateRoomCode();
         let remoteConnected = false;
         let isRemoteMode = false;
+        let isOverlayMode = false;
         let remoteScale = localStorage.getItem('dartsRemoteScale') || 'fit';
         
         let mqttClient = null;
         let myClientId = 'darts_' + Math.random().toString(16).substr(2, 8);
         let mqttTopic = '';
         let localChannel = null;
+        let scoliaLastSyncTime = 0;
 
         let undoStack = [];
         let inputBuffer = "";
@@ -356,8 +471,11 @@
 
         function setChroma(color) {
             config.chromaColor = color;
-            const bodyEl = document.getElementById('body-el');
-            if (bodyEl) bodyEl.style.backgroundColor = color;
+            
+            if (isOverlayMode) {
+                const bodyEl = document.getElementById('body-el');
+                if (bodyEl) bodyEl.style.backgroundColor = color;
+            }
             
             if (popupWindow && !popupWindow.closed && popupWindow.document && popupWindow.document.body) {
                 popupWindow.document.body.style.backgroundColor = color;
@@ -380,8 +498,11 @@
 
         function updateConfig(key, value) {
             if (key === 'startingScore' || key === 'legsPerSet' || key === 'setsToWin') {
-                config[key] = parseInt(value);
-                syncActiveMatchToBracket();
+                const parsedVal = parseInt(value);
+                if (key === 'legsPerSet' && parsedVal < 1) return;
+                if (key === 'setsToWin' && parsedVal < 1) return;
+                config[key] = parsedVal;
+                syncActiveMatch();
                 render();
             } else if (key === 'showCheckouts' || key === 'showRemoteCheckouts' || key === 'showAverage') {
                 config[key] = value;
@@ -440,7 +561,9 @@
 
         function calculateAverage(playerNum) {
             const totalScored = playerNum === 1 ? gameState.p1TotalScored : gameState.p2TotalScored;
-            const dartsThrown = playerNum === 1 ? gameState.p1DartsThrown : gameState.p2DartsThrown;
+            const dartsThrown = playerNum === 1 
+                ? (gameState.p1MatchDartsThrown || gameState.p1DartsThrown) 
+                : (gameState.p2MatchDartsThrown || gameState.p2DartsThrown);
             if (!dartsThrown || dartsThrown === 0) return "0.00";
             return ((totalScored / dartsThrown) * 3).toFixed(2);
         }
@@ -562,6 +685,13 @@
             }
             group.players.splice(playerIdx, 1);
             regenerateGroupMatches(group, groupIdx);
+            
+            if (activeGroupMatchRef && activeGroupMatchRef.groupIndex === groupIdx) {
+                if (activeGroupMatchRef.matchIndex >= group.matches.length) {
+                    activeGroupMatchRef = null;
+                }
+            }
+            
             render();
             syncToRemote();
         }
@@ -592,6 +722,13 @@
                 return;
             }
             groups.splice(groupIdx, 1);
+            
+            if (activeGroupMatchRef && activeGroupMatchRef.groupIndex === groupIdx) {
+                activeGroupMatchRef = null;
+            } else if (activeGroupMatchRef && activeGroupMatchRef.groupIndex > groupIdx) {
+                activeGroupMatchRef.groupIndex--;
+            }
+            
             render();
             syncToRemote();
         }
@@ -599,12 +736,11 @@
         function updateGroupPlayerName(groupIdx, playerIdx, newName) {
             const group = groups[groupIdx];
             if (!group) return;
-            const oldName = group.players[playerIdx];
             group.players[playerIdx] = newName;
             
             group.matches.forEach(m => {
-                if (m.p1Index === playerIdx || m.p1Name === oldName) m.p1Name = newName;
-                if (m.p2Index === playerIdx || m.p2Name === oldName) m.p2Name = newName;
+                if (m.p1Index === playerIdx) m.p1Name = newName;
+                if (m.p2Index === playerIdx) m.p2Name = newName;
             });
 
             if (activeGroupMatchRef && activeGroupMatchRef.groupIndex === groupIdx) {
@@ -717,7 +853,7 @@
 
             gameState.p1Name = match.p1Name;
             gameState.p2Name = match.p2Name;
-            config.matchTitle = `${group.name} Match: ${match.p1Name} vs ${match.p2Name}`;
+            config.matchTitle = `${group.name}: ${match.p1Name} vs ${match.p2Name}`;
 
             const gSettings = roundSettings.group || { startingScore: 501, legs: 3, sets: 1 };
             config.startingScore = gSettings.startingScore;
@@ -738,7 +874,6 @@
             const numGroups = groups.length;
             const numAdvancing = numGroups * 2;
             
-            // Determine bracket size (smallest power of 2 >= numAdvancing, min 4, max 64)
             let targetSize = 4;
             if (numAdvancing > 32) targetSize = 64;
             else if (numAdvancing > 16) targetSize = 32;
@@ -757,7 +892,6 @@
 
             const r1Matches = tournament.filter(m => m.roundKey === roundKey);
 
-            // Clear R1 matches
             r1Matches.forEach(m => {
                 m.p1 = '';
                 m.p2 = '';
@@ -766,7 +900,6 @@
                 m.winner = null;
             });
 
-            // Extract group winners (#1) and runners-up (#2) based on current standings
             const qualified = groups.map(g => {
                 const standings = calculateGroupStandings(g);
                 return {
@@ -811,7 +944,7 @@
             config.bracketActiveTab = 'bracket';
             render();
             syncToRemote();
-            toggleAlert(true, `Top 2 players from all ${groups.length} groups (${numAdvancing} qualified players) have been seeded into the ${targetSize}-Player Knockout Bracket using Darts for Windows (WDF) seeding!`);
+            toggleAlert(true, `Top 2 players from all ${groups.length} groups (${numAdvancing} players) seeded into Knockout Bracket!`);
         }
 
         function generateTournament(numPlayers) {
@@ -984,42 +1117,295 @@
 
         function exportBracketToExcel() {
             const dateStr = new Date().toISOString().slice(0, 10);
-            const fileName = `Darts_Tournament_Bracket_${dateStr}.xlsx`;
+            const fileName = `Darts_Tournament_${dateStr}.xlsx`;
 
             if (typeof XLSX !== 'undefined') {
-                const excelData = [
-                    ["Round", "Match ID", "Player 1", "P1 Score", "P2 Score", "Player 2", "Winner", "Next Round Match"]
-                ];
-
-                tournament.forEach(m => {
-                    let winnerName = "-";
-                    if (m.winner === 1) winnerName = m.p1;
-                    else if (m.winner === 2) winnerName = m.p2;
-
-                    excelData.push([
-                        m.round,
-                        `Match #${m.id + 1}`,
-                        m.p1 || "",
-                        m.p1Score !== undefined ? m.p1Score : "",
-                        m.p2Score !== undefined ? m.p2Score : "",
-                        m.p2 || "",
-                        winnerName,
-                        m.nextMatch !== null ? `Match #${m.nextMatch + 1}` : "Final Winner"
-                    ]);
-                });
-
-                const worksheet = XLSX.utils.aoa_to_sheet(excelData);
                 const workbook = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(workbook, worksheet, "Tournament Results");
 
-                const columnWidths = excelData[0].map((_, colIdx) => {
-                    return Math.max(...excelData.map(row => (row[colIdx] ? row[colIdx].toString().length : 0))) + 4;
+                // -------------------------------------------------------------
+                // 1. VISUAL TOURNAMENT TREE (KNOCKOUT BRACKET)
+                // -------------------------------------------------------------
+                const treeGrid = [];
+                const treeMerges = [];
+
+                function setTreeCell(r, c, val) {
+                    while (treeGrid.length <= r) treeGrid.push([]);
+                    while (treeGrid[r].length <= c) treeGrid[r].push("");
+                    treeGrid[r][c] = (val !== undefined && val !== null) ? val : "";
+                }
+
+                function mergeTreeCells(startR, startC, endR, endC) {
+                    treeMerges.push({
+                        s: { r: startR, c: startC },
+                        e: { r: endR, c: endC }
+                    });
+                }
+
+                // Title Block
+                const tourneyTitle = (config.footerText || "DARTS TOURNAMENT").toUpperCase() + " - TOURNAMENT TREE";
+                setTreeCell(0, 0, tourneyTitle);
+                setTreeCell(1, 0, `${tournamentSize}-Player Knockout Stage | Win Condition: ${config.matchTitle}`);
+                mergeTreeCells(0, 0, 0, 6);
+                mergeTreeCells(1, 0, 1, 6);
+
+                // Collect distinct rounds in tournament order
+                const roundKeys = [];
+                tournament.forEach(m => {
+                    if (!roundKeys.includes(m.roundTitle)) {
+                        roundKeys.push(m.roundTitle);
+                    }
                 });
-                worksheet['!cols'] = columnWidths.map(w => ({ wch: w }));
+
+                if (roundKeys.length > 0) {
+                    const midRows = {};
+                    const startRow = 4;
+                    const slotHeight = 4;
+
+                    // Round 0 (Opening Knockout Round)
+                    const r0Matches = tournament.filter(m => m.roundTitle === roundKeys[0]);
+                    midRows[0] = [];
+                    for (let i = 0; i < r0Matches.length; i++) {
+                        midRows[0].push(startRow + (i * slotHeight) + 1);
+                    }
+
+                    // Subsequent rounds: center each match between its 2 parent feeder matches
+                    for (let r = 1; r < roundKeys.length; r++) {
+                        midRows[r] = [];
+                        const prevCount = midRows[r - 1].length;
+                        for (let i = 0; i < Math.floor(prevCount / 2); i++) {
+                            const f1 = midRows[r - 1][2 * i];
+                            const f2 = midRows[r - 1][2 * i + 1];
+                            midRows[r].push(Math.round((f1 + f2) / 2));
+                        }
+                    }
+
+                    // Render Round Headers
+                    roundKeys.forEach((rTitle, rIdx) => {
+                        const rCol = rIdx * 3;
+                        setTreeCell(3, rCol, rTitle.toUpperCase());
+                        setTreeCell(3, rCol + 1, "SCORE");
+                    });
+
+                    // Render Matches in Tree Structure
+                    roundKeys.forEach((rTitle, rIdx) => {
+                        const rMatches = tournament.filter(m => m.roundTitle === rTitle);
+                        const rCol = rIdx * 3;
+
+                        rMatches.forEach((m, mIdx) => {
+                            const mid = midRows[rIdx][mIdx];
+                            if (mid === undefined) return;
+
+                            const titleRow = mid - 1;
+                            const p1Row = mid;
+                            const p2Row = mid + 1;
+
+                            // Match Title header
+                            setTreeCell(titleRow, rCol, `┌─ [ ${m.round} ] ───────────`);
+                            mergeTreeCells(titleRow, rCol, titleRow, rCol + 1);
+
+                            // Player 1 Slot
+                            const p1Prefix = m.winner === 1 ? "★ " : "  ";
+                            const p1Name = m.p1 ? m.p1.trim() : "TBD";
+                            setTreeCell(p1Row, rCol, p1Prefix + p1Name);
+                            setTreeCell(p1Row, rCol + 1, (m.p1Score !== undefined && m.p1Score !== '') ? m.p1Score : "");
+
+                            // Player 2 Slot
+                            const p2Prefix = m.winner === 2 ? "★ " : "  ";
+                            const p2Name = m.p2 ? m.p2.trim() : "TBD";
+                            setTreeCell(p2Row, rCol, p2Prefix + p2Name);
+                            setTreeCell(p2Row, rCol + 1, (m.p2Score !== undefined && m.p2Score !== '') ? m.p2Score : "");
+
+                            // Tree Connector Arrow to Next Round
+                            if (rIdx < roundKeys.length - 1) {
+                                setTreeCell(mid, rCol + 2, "─►");
+                            }
+                        });
+                    });
+
+                    // Champion Box
+                    const champCol = roundKeys.length * 3;
+                    setTreeCell(3, champCol, "CHAMPION");
+
+                    const finalMid = (midRows[roundKeys.length - 1] && midRows[roundKeys.length - 1][0]) !== undefined
+                        ? midRows[roundKeys.length - 1][0]
+                        : startRow + 2;
+
+                    const finalMatch = tournament.find(m => m.roundTitle === roundKeys[roundKeys.length - 1]);
+                    let champName = "TBD";
+                    if (finalMatch) {
+                        if (finalMatch.winner === 1 && finalMatch.p1) champName = finalMatch.p1.trim();
+                        else if (finalMatch.winner === 2 && finalMatch.p2) champName = finalMatch.p2.trim();
+                    }
+
+                    // Connector to Champion
+                    setTreeCell(finalMid, champCol - 1, "═►");
+
+                    // Champion Display Card
+                    setTreeCell(finalMid - 1, champCol, "╔════ 🏆 TOURNAMENT CHAMPION ════╗");
+                    setTreeCell(finalMid, champCol, champName !== "TBD" ? "★ " + champName.toUpperCase() : "★ TBD");
+                    setTreeCell(finalMid + 1, champCol, champName !== "TBD" ? "Champion Winner" : "In Progress");
+
+                    // Build Tree Sheet with Column Widths
+                    const treeWorksheet = XLSX.utils.aoa_to_sheet(treeGrid);
+                    treeWorksheet['!merges'] = treeMerges;
+
+                    const treeCols = [];
+                    for (let r = 0; r < roundKeys.length; r++) {
+                        treeCols.push({ wch: 22 }); // Player
+                        treeCols.push({ wch: 7 });  // Score
+                        treeCols.push({ wch: 4 });  // Connector spacer
+                    }
+                    treeCols.push({ wch: 32 });     // Champion card
+                    treeWorksheet['!cols'] = treeCols;
+
+                    XLSX.utils.book_append_sheet(workbook, treeWorksheet, "Tournament Tree");
+                }
+
+                // -------------------------------------------------------------
+                // 2. VISUAL GROUP STAGE (CARDS & SIDE-BY-SIDE TABLES)
+                // -------------------------------------------------------------
+                if (groups && groups.length > 0) {
+                    const groupGrid = [];
+                    const groupMerges = [];
+
+                    function setGroupCell(r, c, val) {
+                        while (groupGrid.length <= r) groupGrid.push([]);
+                        while (groupGrid[r].length <= c) groupGrid[r].push("");
+                        groupGrid[r][c] = (val !== undefined && val !== null) ? val : "";
+                    }
+
+                    function mergeGroupCells(startR, startC, endR, endC) {
+                        groupMerges.push({
+                            s: { r: startR, c: startC },
+                            e: { r: endR, c: endC }
+                        });
+                    }
+
+                    // Main Header
+                    const groupTitle = (config.footerText || "DARTS TOURNAMENT").toUpperCase() + " - GROUP STAGE";
+                    setGroupCell(0, 0, groupTitle);
+                    setGroupCell(1, 0, `${groups.length} Groups • Top 2 Players From Each Group Advance to Knockout Tree`);
+                    mergeGroupCells(0, 0, 0, 7);
+                    mergeGroupCells(1, 0, 1, 7);
+
+                    function renderGroupCard(g, baseRow, startCol) {
+                        const standings = calculateGroupStandings(g);
+
+                        // Group Title Banner
+                        setGroupCell(baseRow, startCol, `● ${g.name.toUpperCase()} (${g.players.length} Players)`);
+                        mergeGroupCells(baseRow, startCol, baseRow, startCol + 7);
+
+                        // Standings Table Headers
+                        const headers = ["#", "Player", "P", "W", "L", "Legs", "+/-", "PTS"];
+                        headers.forEach((h, hIdx) => {
+                            setGroupCell(baseRow + 1, startCol + hIdx, h);
+                        });
+
+                        // Standings Data Rows
+                        let curRow = baseRow + 2;
+                        standings.forEach((s, rank) => {
+                            const qTag = rank < 2 ? "[Q] " : "    ";
+                            setGroupCell(curRow, startCol + 0, rank + 1);
+                            setGroupCell(curRow, startCol + 1, qTag + s.name);
+                            setGroupCell(curRow, startCol + 2, s.played);
+                            setGroupCell(curRow, startCol + 3, s.won);
+                            setGroupCell(curRow, startCol + 4, s.lost);
+                            setGroupCell(curRow, startCol + 5, `${s.legsFor}-${s.legsAgainst}`);
+                            setGroupCell(curRow, startCol + 6, `${s.legDiff > 0 ? '+' : ''}${s.legDiff}`);
+                            setGroupCell(curRow, startCol + 7, s.points);
+                            curRow++;
+                        });
+
+                        curRow++; // 1 row spacer
+
+                        // Fixtures Section Header
+                        setGroupCell(curRow, startCol, `${g.name.toUpperCase()} - FIXTURES & RESULTS (${g.matches.length} Matches)`);
+                        mergeGroupCells(curRow, startCol, curRow, startCol + 7);
+                        curRow++;
+
+                        // Fixtures Table Headers
+                        const fHeaders = ["#", "Player 1", "Score", "vs", "Score", "Player 2", "Winner", "Status"];
+                        fHeaders.forEach((h, hIdx) => {
+                            setGroupCell(curRow, startCol + hIdx, h);
+                        });
+                        curRow++;
+
+                        // Fixtures Data Rows
+                        g.matches.forEach((m, mIdx) => {
+                            let winnerLabel = "-";
+                            let statusLabel = "";
+                            if (m.winner === 1) {
+                                winnerLabel = m.p1Name;
+                                statusLabel = "Final";
+                            } else if (m.winner === 2) {
+                                winnerLabel = m.p2Name;
+                                statusLabel = "Final";
+                            }
+
+                            setGroupCell(curRow, startCol + 0, mIdx + 1);
+                            setGroupCell(curRow, startCol + 1, m.p1Name);
+                            setGroupCell(curRow, startCol + 2, (m.p1Score !== undefined && m.p1Score !== '') ? m.p1Score : "");
+                            setGroupCell(curRow, startCol + 3, "-");
+                            setGroupCell(curRow, startCol + 4, (m.p2Score !== undefined && m.p2Score !== '') ? m.p2Score : "");
+                            setGroupCell(curRow, startCol + 5, m.p2Name);
+                            setGroupCell(curRow, startCol + 6, winnerLabel);
+                            setGroupCell(curRow, startCol + 7, statusLabel);
+                            curRow++;
+                        });
+
+                        return curRow;
+                    }
+
+                    // Lay out groups in pairs side-by-side (Left: Col A-H, Spacer: Col I, Right: Col J-Q)
+                    let currentPairRow = 3;
+                    const numPairs = Math.ceil(groups.length / 2);
+
+                    for (let p = 0; p < numPairs; p++) {
+                        const gLeft = groups[p * 2];
+                        const gRight = groups[p * 2 + 1];
+
+                        const endLeft = renderGroupCard(gLeft, currentPairRow, 0);
+                        let endRight = currentPairRow;
+                        if (gRight) {
+                            endRight = renderGroupCard(gRight, currentPairRow, 9);
+                        }
+
+                        currentPairRow = Math.max(endLeft, endRight) + 2; // Spacer between group pairs
+                    }
+
+                    const groupWorksheet = XLSX.utils.aoa_to_sheet(groupGrid);
+                    groupWorksheet['!merges'] = groupMerges;
+
+                    const groupCols = [
+                        { wch: 5 },  // Rank
+                        { wch: 18 }, // Player
+                        { wch: 5 },  // P
+                        { wch: 5 },  // W
+                        { wch: 5 },  // L
+                        { wch: 10 }, // Legs
+                        { wch: 6 },  // +/-
+                        { wch: 6 },  // PTS
+                        { wch: 4 },  // Spacer
+                        { wch: 5 },  // Rank
+                        { wch: 18 }, // Player
+                        { wch: 5 },  // P
+                        { wch: 5 },  // W
+                        { wch: 5 },  // L
+                        { wch: 10 }, // Legs
+                        { wch: 6 },  // +/-
+                        { wch: 6 }   // PTS
+                    ];
+                    groupWorksheet['!cols'] = groupCols;
+
+                    XLSX.utils.book_append_sheet(workbook, groupWorksheet, "Group Stage");
+                }
 
                 XLSX.writeFile(workbook, fileName);
             } else {
-                let csvContent = "\uFEFFRound,Match ID,Player 1,P1 Score,P2 Score,Player 2,Winner,Next Match\n";
+                // CSV Fallback
+                let csvContent = "\uFEFF" + (config.footerText || "DARTS TOURNAMENT").toUpperCase() + " RESULTS\n\n";
+                csvContent += "=== TOURNAMENT KNOCKOUT TREE ===\n";
+                csvContent += "Round,Match ID,Player 1,P1 Score,P2 Score,Player 2,Winner,Next Match\n";
                 tournament.forEach(m => {
                     let winnerName = "-";
                     if (m.winner === 1) winnerName = m.p1;
@@ -1028,11 +1414,22 @@
                     csvContent += `"${m.round}","Match #${m.id + 1}","${m.p1 || ''}","${m.p1Score || ''}","${m.p2Score || ''}","${m.p2 || ''}","${winnerName}","${m.nextMatch !== null ? 'Match #' + (m.nextMatch + 1) : 'Final'}"\n`;
                 });
 
+                if (groups && groups.length > 0) {
+                    csvContent += "\n=== GROUP STAGE STANDINGS ===\n";
+                    csvContent += "Group,Rank,Player,Played,Won,Lost,Legs,Leg Diff,Points\n";
+                    groups.forEach(g => {
+                        const standings = calculateGroupStandings(g);
+                        standings.forEach((s, rank) => {
+                            csvContent += `"${g.name}",${rank + 1},"${s.name}",${s.played},${s.won},${s.lost},"${s.legsFor}-${s.legsAgainst}",${s.legDiff},${s.points}\n`;
+                        });
+                    });
+                }
+
                 const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
                 const link = document.createElement("a");
                 const url = URL.createObjectURL(blob);
                 link.setAttribute("href", url);
-                link.setAttribute("download", `Darts_Tournament_Bracket_${dateStr}.csv`);
+                link.setAttribute("download", `Darts_Tournament_${dateStr}.csv`);
                 document.body.appendChild(link);
                 link.click();
                 document.body.removeChild(link);
@@ -1065,6 +1462,11 @@
                         try {
                             const data = JSON.parse(message.toString());
                             if (data.sender === myClientId) return;
+
+                            if (data.scoliaSync) {
+                                applyScoliaSync(data.scoliaSync);
+                                return;
+                            }
 
                             if (data.gameState) gameState = data.gameState;
                             if (data.config) config = data.config;
@@ -1109,6 +1511,11 @@
                     localChannel.onmessage = (event) => {
                         const data = event.data;
                         if (!data || data.sender === myClientId) return;
+
+                        if (data.scoliaSync) {
+                            applyScoliaSync(data.scoliaSync);
+                            return;
+                        }
 
                         if (data.gameState) gameState = data.gameState;
                         if (data.config) config = data.config;
@@ -1160,17 +1567,17 @@
         function setupKeyboard() {
             document.addEventListener('keydown', (e) => {
                 const els = {
-                    settingsModal: document.getElementById('settings-modal'),
                     confirmModal: document.getElementById('confirm-modal'),
                     alertModal: document.getElementById('alert-modal'),
-                    remoteModal: document.getElementById('remote-modal')
+                    remoteModal: document.getElementById('remote-modal'),
+                    scoliaModal: document.getElementById('scolia-modal')
                 };
-                const isSettingsOpen = els.settingsModal && !els.settingsModal.classList.contains('hidden');
                 const isConfirmOpen = els.confirmModal && !els.confirmModal.classList.contains('hidden');
                 const isAlertOpen = els.alertModal && !els.alertModal.classList.contains('hidden');
                 const isRemoteOpen = els.remoteModal && !els.remoteModal.classList.contains('hidden');
+                const isScoliaOpen = els.scoliaModal && !els.scoliaModal.classList.contains('hidden');
                 
-                if (isSettingsOpen || isConfirmOpen || isAlertOpen || isRemoteOpen) return;
+                if (isConfirmOpen || isAlertOpen || isRemoteOpen || isScoliaOpen) return;
 
                 const isTyping = e.target.tagName === 'INPUT' || 
                                  e.target.tagName === 'TEXTAREA' || 
@@ -1198,6 +1605,7 @@
             popupWindow = window.open('', 'DartsOverlayPopout', 'width=980,height=520,toolbar=no,location=no,status=no,menubar=no,scrollbars=no,resizable=yes');
 
             if (!popupWindow) {
+                toggleAlert(true, "Pop-up blocked! Please allow pop-ups for this site in your browser.");
                 render();
                 return;
             }
@@ -1265,7 +1673,7 @@
                     </style>
                 </head>
                 <body id="popout-body" style="background-color: ${config.chromaColor};">
-                    <div id="popout-container" class="w-full max-w-3xl mx-auto"></div>
+                    <div id="popout-container" class="w-full max-w-4xl mx-auto"></div>
                 </body>
                 </html>
             `);
@@ -1402,12 +1810,16 @@
 
         function handleNumClick(num) {
             if (gameState.matchWinner) return;
-            if (inputBuffer.length >= 3) return;
             
-            const newVal = parseInt(inputBuffer + num);
-            if (newVal > 180) return;
+            if (inputBuffer === "0") {
+                inputBuffer = num;
+            } else {
+                if (inputBuffer.length >= 3) return;
+                const newVal = parseInt(inputBuffer + num);
+                if (newVal > 180) return;
+                inputBuffer += num;
+            }
             
-            inputBuffer += num;
             render();
             syncToRemote();
         }
@@ -1425,11 +1837,33 @@
         }
 
         function handleEnter() {
+            if (gameState.matchWinner) return;
             if (!inputBuffer) return;
+
             const scoreThrown = parseInt(inputBuffer);
-            if (isNaN(scoreThrown)) return;
+            if (isNaN(scoreThrown) || scoreThrown < 0) return;
+            
             if (scoreThrown > 180) {
-                toggleAlert(true, "Score cannot exceed 180");
+                toggleAlert(true, "Score cannot exceed 180.");
+                inputBuffer = "";
+                render();
+                syncToRemote();
+                return;
+            }
+
+            if (IMPOSSIBLE_SCORES.has(scoreThrown)) {
+                toggleAlert(true, `Invalid score: ${scoreThrown} is impossible with 3 darts.`);
+                inputBuffer = "";
+                render();
+                syncToRemote();
+                return;
+            }
+
+            const isP1 = gameState.currentPlayer === 1;
+            const currentScore = isP1 ? gameState.p1Score : gameState.p2Score;
+
+            if (scoreThrown === currentScore && BOGEY_CHECKOUTS.has(currentScore)) {
+                toggleAlert(true, `Invalid checkout: ${currentScore} cannot be checked out with 3 darts.`);
                 inputBuffer = "";
                 render();
                 syncToRemote();
@@ -1437,9 +1871,6 @@
             }
 
             undoStack.push(JSON.parse(JSON.stringify(gameState)));
-            
-            const isP1 = gameState.currentPlayer === 1;
-            const currentScore = isP1 ? gameState.p1Score : gameState.p2Score;
             const newScore = currentScore - scoreThrown;
 
             gameState.bust = false;
@@ -1447,8 +1878,10 @@
 
             if (isP1) {
                 gameState.p1DartsThrown += 3;
+                gameState.p1MatchDartsThrown = (gameState.p1MatchDartsThrown || 0) + 3;
             } else {
                 gameState.p2DartsThrown += 3;
+                gameState.p2MatchDartsThrown = (gameState.p2MatchDartsThrown || 0) + 3;
             }
 
             if (newScore < 0 || newScore === 1) {
@@ -1466,7 +1899,6 @@
                 gameState.p1Score = config.startingScore;
                 gameState.p2Score = config.startingScore;
 
-                // Reset thrown darts count when leg is won
                 gameState.p1DartsThrown = 0;
                 gameState.p2DartsThrown = 0;
 
@@ -1505,7 +1937,7 @@
                 gameState.currentPlayer = isP1 ? 2 : 1;
             }
 
-            syncActiveMatchToBracket();
+            syncActiveMatch();
             inputBuffer = "";
             render();
             syncToRemote();
@@ -1514,7 +1946,7 @@
         function handleUndo() {
             if (undoStack.length === 0) return;
             gameState = undoStack.pop();
-            syncActiveMatchToBracket();
+            syncActiveMatch();
             render();
             syncToRemote();
         }
@@ -1523,7 +1955,6 @@
 
         function executeReset() {
             toggleConfirm(false);
-            toggleSettings(false);
             gameState = {
                 p1Name: gameState.p1Name,
                 p2Name: gameState.p2Name,
@@ -1535,8 +1966,10 @@
                 p2Sets: 0,
                 p1TotalScored: 0,
                 p1DartsThrown: 0,
+                p1MatchDartsThrown: 0,
                 p2TotalScored: 0,
                 p2DartsThrown: 0,
+                p2MatchDartsThrown: 0,
                 startingPlayer: gameState.startingPlayer,
                 currentPlayer: gameState.startingPlayer,
                 lastTurnScore: null,
@@ -1545,7 +1978,7 @@
             };
             undoStack = [];
             inputBuffer = "";
-            syncActiveMatchToBracket();
+            syncActiveMatch();
             render();
             syncToRemote();
         }
@@ -1555,7 +1988,7 @@
             if (playerNum === 1) gameState.p1Name = val;
             else gameState.p2Name = val;
             
-            syncActiveMatchToBracket();
+            syncActiveMatch();
             render();
             syncToRemote();
         }
@@ -1578,7 +2011,9 @@
         }
 
         function updateRoundSetting(roundKey, field, value) {
-            roundSettings[roundKey][field] = parseInt(value);
+            if (!roundSettings[roundKey]) return;
+            roundSettings[roundKey][field] = parseInt(value) || 0;
+            render();
             syncToRemote();
         }
 
@@ -1613,6 +2048,7 @@
         function removeFromQueue(index) {
             matchQueue.splice(index, 1);
             render();
+            syncToRemote();
         }
 
         function loadFromQueue(index) {
@@ -1621,24 +2057,37 @@
             gameState.p2Name = match.p2;
             matchQueue.splice(index, 1);
             activeBracketMatchId = null;
+            activeGroupMatchRef = null;
             remoteLoadModalOpen = false;
             executeReset();
         }
 
         function updateTournament(matchId, slot, value) {
+            if (!tournament[matchId]) return;
             tournament[matchId][slot] = value;
             if (activeBracketMatchId === matchId) {
                 if (slot === 'p1') gameState.p1Name = value;
                 if (slot === 'p2') gameState.p2Name = value;
             }
             syncToRemote();
-            if (popupWindow && !popupWindow.closed) {
-                renderTvOverlay(true);
-            }
+            render();
         }
 
         function updateTournamentScore(matchId, slot, value) {
-            tournament[matchId][slot] = value;
+            const match = tournament[matchId];
+            if (!match) return;
+            match[slot] = value;
+
+            const s1 = parseInt(match.p1Score);
+            const s2 = parseInt(match.p2Score);
+            if (!isNaN(s1) && !isNaN(s2)) {
+                if (s1 > s2) match.winner = 1;
+                else if (s2 > s1) match.winner = 2;
+                else match.winner = null;
+            } else {
+                match.winner = null;
+            }
+
             if (activeBracketMatchId === matchId) {
                 const val = parseInt(value) || 0;
                 if (config.setsToWin > 1) {
@@ -1649,22 +2098,26 @@
                     if (slot === 'p2Score') gameState.p2Legs = val;
                 }
             }
+            render();
             syncToRemote();
-            if (popupWindow && !popupWindow.closed) {
-                renderTvOverlay(true);
-            }
         }
 
         function advanceTournament(matchId, slot) {
             const match = tournament[matchId];
+            if (!match) return;
             const winnerName = match[slot];
-            if (!winnerName.trim()) {
+            if (!winnerName || !winnerName.trim()) {
                 toggleAlert(true, "Please enter a player name before advancing them.");
                 return;
             }
             match.winner = slot === 'p1' ? 1 : 2;
-            if (match.nextMatch !== null) {
-                tournament[match.nextMatch][match.nextSlot] = winnerName;
+            if (match.nextMatch !== null && tournament[match.nextMatch]) {
+                const nextMatchObj = tournament[match.nextMatch];
+                const prevSlotName = nextMatchObj[match.nextSlot];
+                if (prevSlotName !== winnerName) {
+                    nextMatchObj[match.nextSlot] = winnerName;
+                    nextMatchObj.winner = null;
+                }
             }
             if (activeBracketMatchId === matchId) {
                 gameState.matchWinner = match.winner;
@@ -1673,30 +2126,50 @@
             syncToRemote();
         }
 
-        function syncActiveMatchToBracket() {
-            if (activeBracketMatchId === null || !tournament[activeBracketMatchId]) return;
+        function syncActiveMatch() {
+            if (activeBracketMatchId !== null && tournament[activeBracketMatchId]) {
+                const match = tournament[activeBracketMatchId];
+                match.p1 = gameState.p1Name;
+                match.p2 = gameState.p2Name;
 
-            const match = tournament[activeBracketMatchId];
-            
-            match.p1 = gameState.p1Name;
-            match.p2 = gameState.p2Name;
+                const s1 = config.setsToWin > 1 ? gameState.p1Sets : gameState.p1Legs;
+                const s2 = config.setsToWin > 1 ? gameState.p2Sets : gameState.p2Legs;
 
-            if (config.setsToWin > 1) {
-                match.p1Score = gameState.p1Sets;
-                match.p2Score = gameState.p2Sets;
-            } else {
-                match.p1Score = gameState.p1Legs;
-                match.p2Score = gameState.p2Legs;
-            }
+                match.p1Score = s1;
+                match.p2Score = s2;
 
-            if (gameState.matchWinner) {
-                match.winner = gameState.matchWinner;
-                const winnerName = gameState.matchWinner === 1 ? match.p1 : match.p2;
-                if (match.nextMatch !== null && winnerName.trim()) {
-                    tournament[match.nextMatch][match.nextSlot] = winnerName;
+                if (gameState.matchWinner) {
+                    match.winner = gameState.matchWinner;
+                    const winnerName = gameState.matchWinner === 1 ? match.p1 : match.p2;
+                    if (match.nextMatch !== null && tournament[match.nextMatch] && winnerName.trim()) {
+                        tournament[match.nextMatch][match.nextSlot] = winnerName;
+                    }
+                } else {
+                    if (s1 > s2) match.winner = 1;
+                    else if (s2 > s1) match.winner = 2;
+                    else match.winner = null;
                 }
-            } else {
-                match.winner = null;
+            } else if (activeGroupMatchRef !== null && groups[activeGroupMatchRef.groupIndex]) {
+                const group = groups[activeGroupMatchRef.groupIndex];
+                const match = group.matches[activeGroupMatchRef.matchIndex];
+                if (match) {
+                    match.p1Name = gameState.p1Name;
+                    match.p2Name = gameState.p2Name;
+
+                    const s1 = config.setsToWin > 1 ? gameState.p1Sets : gameState.p1Legs;
+                    const s2 = config.setsToWin > 1 ? gameState.p2Sets : gameState.p2Legs;
+
+                    match.p1Score = s1.toString();
+                    match.p2Score = s2.toString();
+
+                    if (gameState.matchWinner) {
+                        match.winner = gameState.matchWinner;
+                    } else {
+                        if (s1 > s2) match.winner = 1;
+                        else if (s2 > s1) match.winner = 2;
+                        else match.winner = null;
+                    }
+                }
             }
         }
 
@@ -1708,6 +2181,7 @@
             if (!match.p2 || !match.p2.trim()) match.p2 = "Player 2";
 
             activeBracketMatchId = matchId;
+            activeGroupMatchRef = null;
             gameState.p1Name = match.p1;
             gameState.p2Name = match.p2;
             config.matchTitle = match.round;
@@ -1754,7 +2228,6 @@
             }
         }
 
-        function toggleSettings(show) { toggleModal(document.getElementById('settings-modal'), document.getElementById('settings-panel'), show); }
         function toggleConfirm(show) { toggleModal(document.getElementById('confirm-modal'), document.getElementById('confirm-panel'), show); }
         function toggleAlert(show, msg = "") {
             const alertMsg = document.getElementById('alert-message');
@@ -1809,7 +2282,7 @@
                 
                 if (warningEl && warningText) {
                     if (isFileProtocol) {
-                        warningText.innerHTML = `Opened as a local file (<b>file://</b>). Your phone cannot connect to this. You must run an HTTP server (e.g. VS Code Live Server). Enter your network IP and port above (e.g. <b>http://192.168.1.50:5500</b>).`;
+                        warningText.innerHTML = `Opened as a local file (<b>file://</b>). Your phone cannot connect to this. Enter your network IP above (e.g. <b>http://192.168.1.50:5500</b>).`;
                         warningEl.classList.remove('hidden');
                     } else if (isLocalhost) {
                         warningText.innerHTML = `Running on <b>localhost</b>. Phones cannot resolve localhost. Enter your PC's network IP above instead (e.g. <b>http://192.168.1.50:${window.location.port || '8000'}</b>).`;
@@ -1825,13 +2298,25 @@
 
         function copyRoomLink() {
             const remoteUrl = getRemoteUrl();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(remoteUrl).then(() => {
+                    toggleAlert(true, "Remote controller link copied: " + remoteUrl);
+                }).catch(() => {
+                    fallbackCopy(remoteUrl);
+                });
+            } else {
+                fallbackCopy(remoteUrl);
+            }
+        }
+
+        function fallbackCopy(text) {
             const tempInput = document.createElement('input');
-            tempInput.value = remoteUrl;
+            tempInput.value = text;
             document.body.appendChild(tempInput);
             tempInput.select();
             document.execCommand('copy');
             document.body.removeChild(tempInput);
-            toggleAlert(true, "Remote controller link copied: " + remoteUrl);
+            toggleAlert(true, "Remote controller link copied: " + text);
         }
 
         function joinRoom(newCode) {
@@ -1855,8 +2340,212 @@
                 updateRemoteQrCode();
             }
             
+            updateScoliaModalUI();
             render();
             toggleAlert(true, `Joined room: ${roomCode}`);
+        }
+
+        function toggleScoliaModal(show) {
+            const modal = document.getElementById('scolia-modal');
+            const panel = document.getElementById('scolia-panel');
+            if (show) {
+                updateScoliaModalUI();
+            }
+            toggleModal(modal, panel, show);
+        }
+
+        function updateScoliaModalUI() {
+            const roomLabel = document.getElementById('scolia-room-label');
+            if (roomLabel) roomLabel.innerText = roomCode;
+
+            const customTourney = document.getElementById('scolia-custom-tourney');
+            if (customTourney && document.activeElement !== customTourney) {
+                customTourney.value = config.footerText;
+            }
+
+            const customMatch = document.getElementById('scolia-custom-match');
+            if (customMatch && document.activeElement !== customMatch) {
+                customMatch.value = config.matchTitle;
+            }
+
+            const isScoliaActive = (Date.now() - scoliaLastSyncTime) < 30000;
+            const statusDot = document.getElementById('scolia-status-dot');
+            const statusText = document.getElementById('scolia-status-text');
+            const lastSyncLabel = document.getElementById('scolia-last-sync-label');
+
+            if (statusDot) {
+                statusDot.className = isScoliaActive ? 'w-3 h-3 rounded-full bg-cyan-400 animate-pulse' : 'w-3 h-3 rounded-full bg-slate-600';
+            }
+            if (statusText) {
+                statusText.innerText = isScoliaActive ? 'Scolia Live Stream: Connected' : 'Waiting for Scolia Stream...';
+                statusText.className = isScoliaActive ? 'text-xs font-bold text-cyan-400 uppercase tracking-wider' : 'text-xs font-bold text-white uppercase tracking-wider';
+            }
+            if (lastSyncLabel) {
+                if (isScoliaActive) {
+                    const secAgo = Math.max(1, Math.round((Date.now() - scoliaLastSyncTime) / 1000));
+                    lastSyncLabel.innerHTML = `Active Stream: <strong class="text-white">${gameState.p1Name}</strong> (${gameState.p1Score}) vs <strong class="text-white">${gameState.p2Name}</strong> (${gameState.p2Score}) • Last dart ${secAgo}s ago`;
+                } else {
+                    lastSyncLabel.innerHTML = `Room: <strong class="text-cyan-400 font-mono font-bold">${roomCode}</strong> • Launch game.scoliadarts.com to stream`;
+                }
+            }
+
+            const bookmarkLink = document.getElementById('scolia-bookmarklet-link');
+            if (bookmarkLink) {
+                bookmarkLink.setAttribute('href', 'javascript:' + encodeURIComponent(getScoliaScriptCode()));
+                bookmarkLink.innerHTML = `<i data-lucide="bookmark-plus" class="w-4 h-4"></i> Drag Me: 🎯 Sync Scolia (${roomCode})`;
+            }
+
+            const userscriptPre = document.getElementById('scolia-userscript-pre');
+            if (userscriptPre) {
+                userscriptPre.innerText = getScoliaUserscriptCode();
+            }
+
+            if (window.lucide) {
+                try { lucide.createIcons(); } catch(e){}
+            }
+        }
+
+        function getScoliaScriptCode() {
+            const customTourney = document.getElementById('scolia-custom-tourney')?.value || config.footerText || "Scolia Tournament";
+            const customMatch = document.getElementById('scolia-custom-match')?.value || config.matchTitle || "Scolia Match";
+            return `(function(){if(window.__SCOLIA_DARTS_SYNC__){alert("Scolia Sync is already running on this page! Room: "+window.__SCOLIA_DARTS_SYNC__.room);return;}const ROOM="${roomCode}";const TOURNAMENT_NAME="${customTourney.replace(/"/g, '\\"')}";const MATCH_TITLE="${customMatch.replace(/"/g, '\\"')}";let bc=null;try{bc=new BroadcastChannel('darts_local_sync_'+ROOM);}catch(e){}let mqttClient=null;function initMQTT(){if(typeof mqtt!=='undefined'){try{mqttClient=mqtt.connect('wss://broker.hivemq.com:8884/mqtt');}catch(e){}}else{const s=document.createElement('script');s.src='https://unpkg.com/mqtt/dist/mqtt.min.js';s.onload=()=>{try{mqttClient=mqtt.connect('wss://broker.hivemq.com:8884/mqtt');}catch(e){}};document.head.appendChild(s);}}initMQTT();const badge=document.createElement('div');badge.id='scolia-sync-badge';badge.style.cssText='position:fixed;bottom:16px;right:16px;z-index:999999;background:#0f172a;color:#fff;border:2px solid #06b6d4;border-radius:12px;padding:10px 14px;font-family:sans-serif;font-size:12px;box-shadow:0 10px 25px rgba(0,0,0,0.7);display:flex;align-items:center;gap:10px;pointer-events:auto;';badge.innerHTML='<div style="width:10px;height:10px;border-radius:50%;background:#10b981;box-shadow:0 0 10px #10b981;"></div><div><div style="font-weight:bold;color:#38bdf8;">Scolia Linked: Room '+ROOM+'</div><div style="font-size:10px;color:#94a3b8;" id="scolia-badge-status">Syncing live scores...</div></div><button id="scolia-badge-close" style="background:#1e293b;border:none;color:#94a3b8;cursor:pointer;padding:2px 6px;border-radius:4px;font-weight:bold;margin-left:6px;">✕</button>';document.body.appendChild(badge);document.getElementById('scolia-badge-close').onclick=()=>badge.remove();let lastStateHash="";function sendState(state){const hash=JSON.stringify(state);if(hash===lastStateHash)return;lastStateHash=hash;const payload={sender:'scolia_bridge_'+Math.random().toString(16).substr(2,6),scoliaSync:state,timestamp:Date.now()};if(bc){try{bc.postMessage(payload);}catch(e){}}if(mqttClient&&mqttClient.connected){try{mqttClient.publish('neon-darts-sync/room/'+ROOM,JSON.stringify(payload),{retain:true});}catch(e){}}const statusEl=document.getElementById('scolia-badge-status');if(statusEl){statusEl.innerText=state.p1Name+' ('+state.p1Score+') vs '+state.p2Name+' ('+state.p2Score+') • '+new Date().toLocaleTimeString();}}function scrapeScoliaDOM(){try{let p1Name="Player 1";let p2Name="Player 2";let p1Score=null;let p2Score=null;let p1Legs=0;let p2Legs=0;let p1Sets=0;let p2Sets=0;let currentPlayer=1;let matchTitle="";const titleCandidates=document.querySelectorAll('h1,h2,h3,header,.game-title,.match-info,.match-title,[class*="title"],[class*="header"]');for(let el of titleCandidates){const txt=el.innerText.trim();if(txt&&(txt.includes('501')||txt.includes('301')||txt.includes('Leg')||txt.includes('Set')||txt.includes('vs')||txt.includes('Tournament'))){matchTitle=txt.split('\\n')[0].trim();break;}}const playerEls=document.querySelectorAll('.player,[class*="player-card"],[class*="player_card"],[class*="playerPanel"],[class*="player-panel"],[data-player]');if(playerEls.length>=2){const p1El=playerEls[0];const p2El=playerEls[1];const name1=p1El.querySelector('[class*="name"],h2,h3,h4,.name');if(name1)p1Name=name1.innerText.trim();const name2=p2El.querySelector('[class*="name"],h2,h3,h4,.name');if(name2)p2Name=name2.innerText.trim();const numRegex=/^\\d{1,3}$/;const p1Nums=Array.from(p1El.querySelectorAll('*')).map(e=>e.innerText.trim()).filter(t=>numRegex.test(t)).map(Number);const p2Nums=Array.from(p2El.querySelectorAll('*')).map(e=>e.innerText.trim()).filter(t=>numRegex.test(t)).map(Number);if(p1Nums.length>0)p1Score=Math.max(...p1Nums.filter(n=>n<=1001));if(p2Nums.length>0)p2Score=Math.max(...p2Nums.filter(n=>n<=1001));if(p1El.classList.contains('active')||p1El.classList.contains('current')||p1El.classList.contains('turn')||p1El.getAttribute('data-active')==='true'){currentPlayer=1;}else if(p2El.classList.contains('active')||p2El.classList.contains('current')||p2El.classList.contains('turn')||p2El.getAttribute('data-active')==='true'){currentPlayer=2;}}else{const allTexts=Array.from(document.querySelectorAll('div,span,p')).map(e=>({el:e,text:e.innerText.trim()}));const scoreCandidates=allTexts.filter(item=>/^\\d{2,3}$/.test(item.text)&&Number(item.text)<=501&&item.el.children.length===0);if(scoreCandidates.length>=2){p1Score=Number(scoreCandidates[0].text);p2Score=Number(scoreCandidates[1].text);}}const legMatches=document.body.innerText.match(/Legs?[:\\s]+(\\d+)\\s*[-–/]\\s*(\\d+)/i);if(legMatches){p1Legs=parseInt(legMatches[1]);p2Legs=parseInt(legMatches[2]);}const setMatches=document.body.innerText.match(/Sets?[:\\s]+(\\d+)\\s*[-–/]\\s*(\\d+)/i);if(setMatches){p1Sets=parseInt(setMatches[1]);p2Sets=parseInt(setMatches[2]);}if(p1Score!==null&&p2Score!==null){sendState({p1Name:p1Name||"Player 1",p2Name:p2Name||"Player 2",p1Score:p1Score,p2Score:p2Score,p1Legs:p1Legs,p2Legs:p2Legs,p1Sets:p1Sets,p2Sets:p2Sets,currentPlayer:currentPlayer,matchTitle:matchTitle||MATCH_TITLE||"Scolia Match",footerText:TOURNAMENT_NAME});}}catch(err){console.warn("Scolia scrape error:",err);}}try{const OrigWS=window.WebSocket;window.WebSocket=function(...args){const ws=new OrigWS(...args);ws.addEventListener('message',()=>{setTimeout(scrapeScoliaDOM,100);});return ws;};}catch(e){}const observer=new MutationObserver(()=>scrapeScoliaDOM());observer.observe(document.body,{childList:true,subtree:true,characterData:true});setInterval(scrapeScoliaDOM,1000);scrapeScoliaDOM();window.__SCOLIA_DARTS_SYNC__={room:ROOM,observer,badge};})();`;
+        }
+
+        function getScoliaUserscriptCode() {
+            const code = getScoliaScriptCode();
+            return `// ==UserScript==
+// @name         Scolia Home to Overlay Live Sync
+// @namespace    https://game.scoliadarts.com/
+// @version      1.0
+// @description  Stream live scores, player names, tournament name, and win condition from Scolia Home into Darts Overlay
+// @author       Neon Noodle & Kasito
+// @match        https://game.scoliadarts.com/*
+// @match        https://my.scoliadarts.com/*
+// @grant        none
+// ==/UserScript==
+
+${code}
+`;
+        }
+
+        function copyScoliaBookmarklet() {
+            const code = 'javascript:' + getScoliaScriptCode();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    toggleAlert(true, "Bookmarklet code copied! Create a new browser bookmark and paste this as the URL address.");
+                }).catch(() => fallbackCopy(code));
+            } else {
+                fallbackCopy(code);
+            }
+        }
+
+        function copyScoliaUserscript() {
+            const code = getScoliaUserscriptCode();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    toggleAlert(true, "Tampermonkey userscript copied! Paste it into a new Tampermonkey script on your browser.");
+                }).catch(() => fallbackCopy(code));
+            } else {
+                fallbackCopy(code);
+            }
+        }
+
+        function simulateScoliaUpdate(score = 60) {
+            const isP1 = gameState.currentPlayer === 1;
+            const currentScore = isP1 ? gameState.p1Score : gameState.p2Score;
+            const newScore = Math.max(0, currentScore - score);
+
+            applyScoliaSync({
+                p1Name: gameState.p1Name || "Player 1",
+                p2Name: gameState.p2Name || "Player 2",
+                p1Score: isP1 ? newScore : gameState.p1Score,
+                p2Score: isP1 ? gameState.p2Score : newScore,
+                p1Legs: gameState.p1Legs,
+                p2Legs: gameState.p2Legs,
+                p1Sets: gameState.p1Sets,
+                p2Sets: gameState.p2Sets,
+                currentPlayer: isP1 ? 2 : 1,
+                lastTurnScore: score,
+                matchTitle: config.matchTitle,
+                footerText: config.footerText
+            });
+            toggleAlert(true, `Simulated Scolia throw: ${score} points by ${isP1 ? gameState.p1Name : gameState.p2Name}!`);
+        }
+
+        function applyScoliaSync(data) {
+            if (!data) return;
+
+            // Tournament Title (Footer)
+            if (data.footerText && data.footerText.trim()) {
+                config.footerText = data.footerText.trim();
+            }
+
+            // Match Title / Win Condition (Header)
+            if (data.matchTitle && data.matchTitle.trim()) {
+                config.matchTitle = data.matchTitle.trim();
+            }
+
+            // Player Names
+            if (data.p1Name && data.p1Name.trim()) {
+                gameState.p1Name = data.p1Name.trim();
+            }
+            if (data.p2Name && data.p2Name.trim()) {
+                gameState.p2Name = data.p2Name.trim();
+            }
+
+            // Remaining Scores
+            if (data.p1Score !== undefined && !isNaN(parseInt(data.p1Score))) {
+                gameState.p1Score = parseInt(data.p1Score);
+            }
+            if (data.p2Score !== undefined && !isNaN(parseInt(data.p2Score))) {
+                gameState.p2Score = parseInt(data.p2Score);
+            }
+
+            // Legs & Sets
+            if (data.p1Legs !== undefined && !isNaN(parseInt(data.p1Legs))) {
+                gameState.p1Legs = parseInt(data.p1Legs);
+            }
+            if (data.p2Legs !== undefined && !isNaN(parseInt(data.p2Legs))) {
+                gameState.p2Legs = parseInt(data.p2Legs);
+            }
+            if (data.p1Sets !== undefined && !isNaN(parseInt(data.p1Sets))) {
+                gameState.p1Sets = parseInt(data.p1Sets);
+            }
+            if (data.p2Sets !== undefined && !isNaN(parseInt(data.p2Sets))) {
+                gameState.p2Sets = parseInt(data.p2Sets);
+            }
+
+            // Current Throwing Player
+            if (data.currentPlayer === 1 || data.currentPlayer === 2) {
+                gameState.currentPlayer = data.currentPlayer;
+            }
+
+            // Turn stats
+            if (data.lastTurnScore !== undefined) {
+                gameState.lastTurnScore = data.lastTurnScore;
+            }
+            if (data.bust !== undefined) {
+                gameState.bust = !!data.bust;
+            }
+
+            // Darts thrown & averages
+            if (data.p1DartsThrown !== undefined) gameState.p1DartsThrown = parseInt(data.p1DartsThrown) || 0;
+            if (data.p2DartsThrown !== undefined) gameState.p2DartsThrown = parseInt(data.p2DartsThrown) || 0;
+            if (data.p1MatchDartsThrown !== undefined) gameState.p1MatchDartsThrown = parseInt(data.p1MatchDartsThrown) || 0;
+            if (data.p2MatchDartsThrown !== undefined) gameState.p2MatchDartsThrown = parseInt(data.p2MatchDartsThrown) || 0;
+            if (data.p1TotalScored !== undefined) gameState.p1TotalScored = parseInt(data.p1TotalScored) || 0;
+            if (data.p2TotalScored !== undefined) gameState.p2TotalScored = parseInt(data.p2TotalScored) || 0;
+
+            // Match winner
+            if (data.matchWinner !== undefined) {
+                gameState.matchWinner = data.matchWinner;
+            }
+
+            scoliaLastSyncTime = Date.now();
+            syncActiveMatch();
+            render();
+            syncToRemote();
+            updateScoliaModalUI();
         }
 
         function toggleRemoteMode(enable) {
@@ -1888,15 +2577,19 @@
             if (mainContent) mainContent.innerHTML = '';
             
             const isPoppedOut = popupWindow && !popupWindow.closed;
-            
             if (isPoppedOut) {
                 renderTvOverlay(true);
             }
 
-            if (isRemoteMode) {
+            renderBracketPopout();
+
+            if (isOverlayMode) {
+                renderOverlayOnlyView();
+            } else if (isRemoteMode) {
                 renderRemotePadView();
             } else {
                 renderPopoutBanner();
+                renderScoreboardSection();
                 renderOperatorConsole();
                 renderBracketSection();
             }
@@ -1961,6 +2654,9 @@
             if (gameState.matchWinner) {
                 bottomBarClasses = 'bg-gradient-to-r from-yellow-500 via-yellow-400 to-yellow-500 border-t-2 border-yellow-200 h-12';
                 bottomBarContent = `<div class="text-black text-xl font-black uppercase tracking-widest drop-shadow-md py-1 animate-pulse">${winnerName} WINS THE MATCH!</div>`;
+            } else if (gameState.bust) {
+                bottomBarClasses = 'bg-red-950/90 border-t-2 border-red-500 h-10';
+                bottomBarContent = `<div class="text-red-300 text-base sm:text-lg font-mono font-bold uppercase tracking-wider animate-pulse flex items-center gap-2"><i data-lucide="alert-octagon" class="w-5 h-5 text-red-400"></i> BUST! Next turn: ${gameState.currentPlayer === 1 ? gameState.p1Name : gameState.p2Name}</div>`;
             } else if (isCheckout) {
                 bottomBarClasses = 'bg-slate-900 border-t-2 border-emerald-500/50 h-10';
                 bottomBarContent = `<div class="text-white text-lg font-mono font-bold animate-pulse">Checkout: <span class="text-yellow-400">${hint}</span></div>`;
@@ -1973,19 +2669,19 @@
 
             const showSetsHeader = showSets ? '<div class="text-center">Sets</div>' : '';
             const showLegsHeader = showLegs ? '<div class="text-center">Legs</div>' : '';
-            const footerBorderClass = (!isCheckout && !gameState.matchWinner) ? 'rounded-b-xl' : '';
+            const footerBorderClass = (!isCheckout && !gameState.matchWinner && !gameState.bust) ? 'rounded-b-xl' : '';
             
             const p1SetsHtml = showSets ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p1Sets + '</div>' : '';
             const p1LegsHtml = showLegs ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p1Legs + '</div>' : '';
             const p2SetsHtml = showSets ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p2Sets + '</div>' : '';
             const p2LegsHtml = showLegs ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p2Legs + '</div>' : '';
 
-            const targetWindow = 'window.opener.';
+            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
 
             return `
-                <div class="w-full rounded-xl overflow-hidden select-none font-sans relative transition-all">
+                <div class="w-full rounded-xl overflow-hidden select-none font-sans relative transition-all shadow-2xl border border-slate-700/50">
                     <div class="tv-style-header grid ${gridCols} items-center py-2 font-bold shadow-md relative z-10 text-lg uppercase tracking-wider" style="${headerStyle}">
-                        <div class="pl-5 truncate" contenteditable="true" onblur="${targetWindow}updateConfig('matchTitle', this.innerText)">${config.matchTitle}</div>
+                        <div class="pl-5 truncate" contenteditable="true" onblur="${targetWindow}updateConfig('matchTitle', this.innerText.trim())">${config.matchTitle}</div>
                         ${showSetsHeader}
                         ${showLegsHeader}
                         <div></div>
@@ -1994,8 +2690,8 @@
                     <div class="grid ${gridCols} border-b border-black/10">
                         <div class="tv-style-player flex items-center justify-between px-5 py-3 relative" style="${playerStyle}">
                             <div class="flex flex-col min-w-0">
-                                <span class="font-bold text-3xl truncate leading-tight tracking-tight outline-none" contenteditable="true" onblur="${targetWindow}updatePlayerName(1, this.innerText)">${gameState.p1Name}</span>
-                                ${config.showAverage ? `<div class="text-lg sm:text-xl font-mono font-extrabold tracking-wider mt-1 flex items-center gap-2">AVG: <span class="bg-black/10 px-2 py-0.5 rounded text-black font-black">${p1Avg}</span></div>` : ''}
+                                <span class="font-bold text-3xl truncate leading-tight tracking-tight outline-none" contenteditable="true" onblur="${targetWindow}updatePlayerName(1, this.innerText.trim())">${gameState.p1Name}</span>
+                                ${config.showAverage ? `<div class="text-base sm:text-lg font-mono font-extrabold tracking-wider mt-1 flex items-center gap-2 whitespace-nowrap">AVG: <span class="bg-black/10 px-2 py-0.5 rounded font-black">${p1Avg}</span></div>` : ''}
                             </div>
                             ${p1Status}
                         </div>
@@ -2007,8 +2703,8 @@
                     <div class="grid ${gridCols}">
                         <div class="tv-style-player flex items-center justify-between px-5 py-3 relative" style="${playerStyle}">
                             <div class="flex flex-col min-w-0">
-                                <span class="font-bold text-3xl truncate leading-tight tracking-tight outline-none" contenteditable="true" onblur="${targetWindow}updatePlayerName(2, this.innerText)">${gameState.p2Name}</span>
-                                ${config.showAverage ? `<div class="text-lg sm:text-xl font-mono font-extrabold tracking-wider mt-1 flex items-center gap-2">AVG: <span class="bg-black/10 px-2 py-0.5 rounded text-black font-black">${p2Avg}</span></div>` : ''}
+                                <span class="font-bold text-3xl truncate leading-tight tracking-tight outline-none" contenteditable="true" onblur="${targetWindow}updatePlayerName(2, this.innerText.trim())">${gameState.p2Name}</span>
+                                ${config.showAverage ? `<div class="text-base sm:text-lg font-mono font-extrabold tracking-wider mt-1 flex items-center gap-2 whitespace-nowrap">AVG: <span class="bg-black/10 px-2 py-0.5 rounded font-black">${p2Avg}</span></div>` : ''}
                             </div>
                             ${p2Status}
                         </div>
@@ -2017,7 +2713,7 @@
                         <div class="tv-style-score flex items-center justify-center font-bold text-6xl border-l border-black/20 py-2 tracking-tighter" style="${scoreStyle}">${gameState.p2Score}</div>
                     </div>
 
-                    <div class="tv-style-header px-5 py-2 text-center text-sm font-bold tracking-widest uppercase shadow-inner opacity-90 outline-none transition-all duration-300 ${footerBorderClass}" style="${headerStyle}" contenteditable="true" onblur="${targetWindow}updateConfig('footerText', this.innerText)">
+                    <div class="tv-style-header px-5 py-2 text-center text-sm font-bold tracking-widest uppercase shadow-inner opacity-90 outline-none transition-all duration-300 ${footerBorderClass}" style="${headerStyle}" contenteditable="true" onblur="${targetWindow}updateConfig('footerText', this.innerText.trim())">
                         ${config.footerText}
                     </div>
 
@@ -2043,6 +2739,29 @@
             }
         }
 
+        function renderOverlayOnlyView() {
+            const mainContent = document.getElementById('main-content');
+            if (!mainContent) return;
+            mainContent.innerHTML = `
+                <div class="w-full max-w-4xl mx-auto flex items-center justify-center min-h-[90vh]">
+                    ${getScoreboardHTML(false)}
+                </div>
+            `;
+            const bodyEl = document.getElementById('body-el');
+            if (bodyEl) bodyEl.style.backgroundColor = config.chromaColor;
+        }
+
+        function renderScoreboardSection() {
+            const mainContent = document.getElementById('main-content');
+            if (!mainContent) return;
+            const html = `
+                <div class="w-full max-w-6xl mx-auto">
+                    ${getScoreboardHTML(false)}
+                </div>
+            `;
+            mainContent.innerHTML += html;
+        }
+
         function renderPopoutBanner() {
             const mainContent = document.getElementById('main-content');
             if (!mainContent) return;
@@ -2051,15 +2770,20 @@
             
             const statusDot = isPoppedOut 
                 ? `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>` 
-                : `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>`;
+                : `<span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>`;
 
             const remoteStatusDot = remoteConnected 
                 ? `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>` 
                 : `<span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>`;
 
+            const isScoliaActive = (Date.now() - scoliaLastSyncTime) < 30000;
+            const scoliaStatusDot = isScoliaActive 
+                ? `<span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" title="Scolia Home Live"></span>` 
+                : `<span class="w-2.5 h-2.5 rounded-full bg-slate-600" title="Scolia Home Offline"></span>`;
+
             const statusText = isPoppedOut 
-                ? `Scoreboard Active in Popout Window` 
-                : `Scoreboard Window Not Open`;
+                ? `Popout Screen Active` 
+                : `External Popout Window`;
 
             const actionButton = isPoppedOut 
                 ? `<button onclick="focusPopout()" class="w-full md:w-auto bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors">
@@ -2070,17 +2794,17 @@
                    </button>`;
 
             const html = `
-                <div class="flex-none w-full max-w-6xl mx-auto mb-1 bg-slate-900 border-2 border-emerald-500/80 rounded-2xl p-4 md:p-6 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="flex-none w-full max-w-6xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-4 md:p-5 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-4">
                     <div class="flex items-center gap-3 w-full md:w-auto">
-                        <div class="p-3 bg-emerald-950/80 border border-emerald-500/50 rounded-xl text-emerald-400 animate-pulse">
-                            <i data-lucide="monitor" class="w-7 h-7"></i>
+                        <div class="p-2.5 bg-emerald-950/80 border border-emerald-500/50 rounded-xl text-emerald-400">
+                            <i data-lucide="monitor" class="w-6 h-6"></i>
                         </div>
                         <div>
                             <div class="flex items-center gap-2">
                                 ${statusDot}
-                                <h3 class="text-base md:text-lg font-bold text-white uppercase tracking-wider">${statusText}</h3>
+                                <h3 class="text-sm md:text-base font-bold text-white uppercase tracking-wider">${statusText}</h3>
                             </div>
-                            <p class="text-xs text-slate-400 mt-0.5">Live updates sync instantly to your external display or capture window.</p>
+                            <p class="text-xs text-slate-400">Live overlay window ready for capture, projectors, or secondary displays.</p>
                         </div>
                     </div>
 
@@ -2093,6 +2817,11 @@
                                 <i data-lucide="check" class="w-3 h-3"></i>
                             </button>
                         </div>
+
+                        <button onclick="toggleScoliaModal(true)" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-lg shadow-cyan-950/50 border border-cyan-400/30">
+                            ${scoliaStatusDot}
+                            <i data-lucide="radio" class="w-4 h-4"></i> Link Scolia
+                        </button>
                         
                         <button onclick="toggleRemoteModal(true)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-indigo-950/50">
                             <i data-lucide="qr-code" class="w-4 h-4"></i> Pair QR / Remote
@@ -2109,9 +2838,7 @@
             const mainContent = document.getElementById('main-content');
             if (!mainContent) return;
 
-            const activePlayerName = gameState.currentPlayer === 1 ? gameState.p1Name : gameState.p2Name;
             const activeScore = gameState.currentPlayer === 1 ? gameState.p1Score : gameState.p2Score;
-            
             const activeCheck = config.showRemoteCheckouts ? getCheckout(activeScore) : null;
             
             const isFitMode = remoteScale === 'fit';
@@ -2253,7 +2980,7 @@
                         <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-md p-4 flex flex-col max-h-[85vh] shadow-2xl">
                             <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
                                 <h3 class="text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                                    <i data-lucide="list-video" class="w-5 h-5 text-emerald-400"></i> Load Next Match
+                                    <i data-lucide="list-video" class="w-5 h-5 text-emerald-400"></i> Load Match
                                 </h3>
                                 <button onclick="remoteLoadModalOpen = false; render();" class="text-slate-400 hover:text-white p-1">
                                     <i data-lucide="x" class="w-5 h-5"></i>
@@ -2290,9 +3017,7 @@
                 { val: '90', label: '90%' },
                 { val: '100', label: '100% (Default)' },
                 { val: '125', label: '125%' },
-                { val: '150', label: '150%' },
-                { val: '175', label: '175%' },
-                { val: '200', label: '200%' }
+                { val: '150', label: '150%' }
             ];
 
             const scaleSelectOptions = scaleOptions.map(opt => 
@@ -2332,10 +3057,10 @@
                             </div>
                             <div class="flex gap-1">
                                 <button onclick="toggleRemoteModal(true)" class="text-[10px] uppercase font-bold text-indigo-300 hover:text-white bg-indigo-950/70 hover:bg-indigo-900 px-3 py-2 rounded-xl border border-indigo-700/50 transition-colors flex items-center justify-center gap-1 flex-none" title="Show QR Code for Pairing">
-                                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Pair QR
+                                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Pair
                                 </button>
                                 <button onclick="toggleRemoteMode(false)" class="text-[10px] uppercase font-bold text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-xl border border-slate-700 transition-colors flex items-center justify-center gap-1 flex-none">
-                                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Exit Remote
+                                    <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i> Console
                                 </button>
                             </div>
                         </div>
@@ -2344,7 +3069,7 @@
                             <i data-lucide="list-video" class="w-4 h-4"></i> Load Match (Queue / Groups / Tree)
                         </button>
 
-                        <!-- DartConnect Style Player Display Cards -->
+                        <!-- Player Display Cards -->
                         <div class="grid grid-cols-2 gap-2">
                             <!-- Player 1 Card -->
                             <div onclick="setPlayer(1)" class="cursor-pointer rounded-xl border transition-all p-2.5 flex flex-col justify-between ${gameState.currentPlayer === 1 ? 'bg-slate-950 border-emerald-500 ring-2 ring-emerald-500/40 shadow-lg shadow-emerald-950/50' : 'bg-slate-950/80 border-slate-800 hover:bg-slate-800/80'}">
@@ -2356,7 +3081,6 @@
                                     <span class="text-[10px] font-mono font-bold text-slate-400 flex-none">${gameState.p1DartsThrown} 🎯</span>
                                 </div>
 
-                                <!-- DartConnect Rest Score Block -->
                                 <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 text-center my-1">
                                     <div class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Rest</div>
                                     <div class="text-3xl sm:text-4xl font-black font-mono tracking-tight ${gameState.currentPlayer === 1 ? 'text-emerald-400' : 'text-white'}">${gameState.p1Score}</div>
@@ -2378,7 +3102,6 @@
                                     <span class="text-[10px] font-mono font-bold text-slate-400 flex-none">${gameState.p2DartsThrown} 🎯</span>
                                 </div>
 
-                                <!-- DartConnect Rest Score Block -->
                                 <div class="bg-slate-900 border border-slate-800 rounded-lg p-2 text-center my-1">
                                     <div class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Rest</div>
                                     <div class="text-3xl sm:text-4xl font-black font-mono tracking-tight ${gameState.currentPlayer === 2 ? 'text-emerald-400' : 'text-white'}">${gameState.p2Score}</div>
@@ -2430,7 +3153,7 @@
             if (!mainContent) return;
 
             const html = `
-                <div class="max-w-6xl mx-auto w-full flex-grow flex flex-col justify-center">
+                <div class="max-w-6xl mx-auto w-full flex flex-col justify-center">
                     ${getKeypadHTML()}
                 </div>
             `;
@@ -2479,7 +3202,7 @@
                             </div>
                             <div>
                                 <h2 class="text-base font-bold text-white uppercase tracking-wider">Tournament Stage Manager</h2>
-                                <p class="text-[11px] text-slate-400">${tournamentSize}-Player Tournament Framework</p>
+                                <p class="text-[11px] text-slate-400">${tournamentSize}-Player Framework</p>
                             </div>
                         </div>
                         
@@ -2502,7 +3225,6 @@
                             </div>
 
                             ${advanceGroupBtn}
-
                             ${popoutBracketBtn}
 
                             <button onclick="exportBracketJson()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs uppercase font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-indigo-900/30" title="Save Tournament File (.json)">
@@ -2585,11 +3307,11 @@
                             </div>
                             <div>
                                 <label class="block text-slate-300 font-bold uppercase text-xs mb-1">Legs</label>
-                                <input type="number" min="0" value="${config.legsPerSet}" onchange="updateConfig('legsPerSet', this.value)" onkeydown="return false" class="w-full ${inputBg} rounded px-2 py-1 text-white text-sm font-bold outline-none focus:border-emerald-500 border">
+                                <input type="number" min="1" max="21" value="${config.legsPerSet}" onchange="updateConfig('legsPerSet', this.value)" class="w-full ${inputBg} rounded px-2 py-1 text-white text-sm font-bold outline-none focus:border-emerald-500 border">
                             </div>
                             <div>
                                 <label class="block text-slate-300 font-bold uppercase text-xs mb-1">Sets</label>
-                                <input type="number" min="1" value="${config.setsToWin}" onchange="updateConfig('setsToWin', this.value)" onkeydown="return false" class="w-full ${inputBg} rounded px-2 py-1 text-white text-sm font-bold outline-none focus:border-emerald-500 border">
+                                <input type="number" min="1" max="13" value="${config.setsToWin}" onchange="updateConfig('setsToWin', this.value)" class="w-full ${inputBg} rounded px-2 py-1 text-white text-sm font-bold outline-none focus:border-emerald-500 border">
                             </div>
                         </div>
 
@@ -2608,7 +3330,7 @@
                         </div>
 
                         <div class="grid grid-cols-3 gap-1.5">
-                            <label class="flex items-center justify-between bg-slate-950 border border-slate-700 px-2 py-1.5 rounded cursor-pointer hover:bg-slate-900" title="Show checkouts on popout/TV overlay">
+                            <label class="flex items-center justify-between bg-slate-950 border border-slate-700 px-2 py-1.5 rounded cursor-pointer hover:bg-slate-900" title="Show checkouts on overlay">
                                 <span class="text-slate-200 font-bold uppercase text-[10px] sm:text-xs">TV Check</span>
                                 <input type="checkbox" id="toggle-checkouts" onchange="updateConfig('showCheckouts', this.checked)" ${checkoutsChecked} class="w-3.5 h-3.5 accent-emerald-500 cursor-pointer">
                             </label>
@@ -2817,7 +3539,7 @@
 
         function getVisualBracketHTML(isPoppedOut = false) {
             const matches = tournament;
-            const targetWindow = isPoppedOut ? 'window.opener.' : '';
+            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
 
             const rounds = Array.from(new Set(matches.map(m => m.roundTitle)));
 
@@ -2851,7 +3573,7 @@
                                 ${advanceP1}
                             </div>
                             <div class="flex items-center bg-slate-950/60">
-                                <input type="text" id="t-p2-${m.id}" class="w-full bg-transparent text-[11px] text-white px-2.5 py-1 outline-none placeholder:text-slate-600 font-medium" placeholder="Player 1" value="${m.p2}" oninput="${targetWindow}updateTournament(${m.id}, 'p2', this.value)">
+                                <input type="text" id="t-p2-${m.id}" class="w-full bg-transparent text-[11px] text-white px-2.5 py-1 outline-none placeholder:text-slate-600 font-medium" placeholder="Player 2" value="${m.p2}" oninput="${targetWindow}updateTournament(${m.id}, 'p2', this.value)">
                                 ${p2WinnerBadge}
                                 <input type="text" id="t-p2s-${m.id}" class="w-8 bg-slate-900/80 text-emerald-400 text-center font-mono font-bold text-[11px] py-1 border-l border-slate-800 outline-none" placeholder="0" value="${m.p2Score !== undefined ? m.p2Score : ''}" oninput="${targetWindow}updateTournamentScore(${m.id}, 'p2Score', this.value)">
                                 ${advanceP2}
@@ -2900,7 +3622,7 @@
         }
 
         function getGroupStageHTML(isPoppedOut = false) {
-            const targetWindow = isPoppedOut ? 'window.opener.' : '';
+            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
 
             let totalPlayersInGroups = 0;
             groups.forEach(g => totalPlayersInGroups += g.players.length);
@@ -2980,7 +3702,7 @@
                             </div>
                             <div class="flex items-center gap-1.5 flex-none">
                                 <button onclick="${targetWindow}addPlayerToGroup(${gIdx})" class="bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors flex items-center gap-1 border border-slate-700" title="Add Player to ${g.name}">
-                                    <i data-lucide="user-plus" class="w-3 h-3"></i> Add Player
+                                    <i data-lucide="user-plus" class="w-3 h-3"></i> Add
                                 </button>
                                 <button onclick="${targetWindow}removeGroup(${gIdx})" class="bg-slate-800 hover:bg-red-900/80 text-slate-400 hover:text-red-200 p-1 rounded-lg transition-colors border border-slate-700" title="Delete ${g.name}">
                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -3031,16 +3753,16 @@
 
         function getBracketSettingsHTML() {
             const allRounds = [
-                { key: 'group', title: 'Group Stage Matches', maxCount: 64 },
-                { key: 'r64', title: 'Round of 64', maxCount: 64 },
-                { key: 'r32', title: 'Round of 32', maxCount: 32 },
-                { key: 'r16', title: 'Round of 16', maxCount: 16 },
-                { key: 'quarter', title: 'Quarter Finals', maxCount: 8 },
-                { key: 'semi', title: 'Semi Finals', maxCount: 4 },
-                { key: 'final', title: 'Championship Final', maxCount: 2 }
+                { key: 'group', title: 'Group Stage Matches', minCount: 0 },
+                { key: 'r64', title: 'Round of 64', minCount: 64 },
+                { key: 'r32', title: 'Round of 32', minCount: 32 },
+                { key: 'r16', title: 'Round of 16', minCount: 16 },
+                { key: 'quarter', title: 'Quarter Finals', minCount: 8 },
+                { key: 'semi', title: 'Semi Finals', minCount: 4 },
+                { key: 'final', title: 'Championship Final', minCount: 2 }
             ];
 
-            const activeRounds = allRounds.filter(r => r.maxCount <= tournamentSize);
+            const activeRounds = allRounds.filter(r => r.key === 'group' || r.minCount <= tournamentSize);
 
             const cards = activeRounds.map(r => {
                 const s = roundSettings[r.key] || { startingScore: 501, legs: 3, sets: 1 };
@@ -3058,7 +3780,7 @@
                         <div class="flex flex-col gap-3">
                             <div>
                                 <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Starting Score</label>
-                                <select onchange="updateRoundSetting('${r.key}', 'startingScore', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
+                                <select onchange="updateRoundSetting('${r.key}', 'startingScore', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500 cursor-pointer">
                                     <option value="301" ${s301}>301</option>
                                     <option value="501" ${s501}>501</option>
                                     <option value="701" ${s701}>701</option>
@@ -3068,11 +3790,11 @@
                             <div class="grid grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Legs per Set</label>
-                                    <input type="number" min="1" max="9" value="${s.legs}" onchange="updateRoundSetting('${r.key}', 'legs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
+                                    <input type="number" min="1" max="21" value="${s.legs}" onchange="updateRoundSetting('${r.key}', 'legs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
                                 </div>
                                 <div>
                                     <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Sets to Win</label>
-                                    <input type="number" min="1" max="5" value="${s.sets}" onchange="updateRoundSetting('${r.key}', 'sets', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
+                                    <input type="number" min="1" max="13" value="${s.sets}" onchange="updateRoundSetting('${r.key}', 'sets', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
                                 </div>
                             </div>
                         </div>
@@ -3083,7 +3805,7 @@
             return `
                 <div class="flex flex-col gap-6">
                     <p class="text-xs text-slate-400 leading-relaxed">
-                        Configure custom match rules (starting score, legs, and sets) for each stage of the tournament framework. When you click <span class="text-emerald-400 font-bold">Load</span> on any group or knockout match, these specific rules will be applied automatically.
+                        Configure match rules (score, legs, and sets) for each stage. When you click <span class="text-emerald-400 font-bold">Load</span> on any group or knockout match, these rules are applied automatically.
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                         ${cards}
@@ -3102,6 +3824,8 @@
             }
             if (paramMode === 'remote') {
                 isRemoteMode = true;
+            } else if (paramMode === 'overlay' || paramMode === 'tv' || paramMode === 'scoreboard') {
+                isOverlayMode = true;
             }
 
             const modalRoomCode = document.getElementById('modal-room-code');
@@ -3109,12 +3833,10 @@
                 modalRoomCode.value = roomCode;
             }
 
-            const btnSettingsClose = document.getElementById('btn-close-settings');
             const btnCancelConfirm = document.getElementById('btn-confirm-cancel');
             const btnYesConfirm = document.getElementById('btn-confirm-yes');
             const btnAlertOk = document.getElementById('btn-alert-ok');
 
-            if (btnSettingsClose) btnSettingsClose.onclick = () => toggleSettings(false);
             if (btnCancelConfirm) btnCancelConfirm.onclick = () => toggleConfirm(false);
             if (btnYesConfirm) btnYesConfirm.onclick = executeReset;
             if (btnAlertOk) btnAlertOk.onclick = () => toggleAlert(false);
