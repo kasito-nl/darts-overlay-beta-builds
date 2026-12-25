@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Darts Scorekeeper (iPad 1)</title>
+<style type="text/css">
+  * {
+    -webkit-box-sizing: border-box;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #000000;
+    color: #ffffff;
+    font-family: Helvetica, Arial, sans-serif;
+    width: 100%;
+    height: 100%;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .app {
+    width: 100%;
+    max-width: 768px;
+    margin: 0 auto;
+    background: #000000;
+    border-left: 1px solid #262626;
+    border-right: 1px solid #262626;
+    min-height: 100%;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+  }
+  td, th {
+    padding: 0;
+    vertical-align: middle;
+  }
+  /* Header scoreboard */
+  .hdr-table {
+    border-bottom: 2px solid #737373;
+  }
+  .hdr-pcell {
+    width: 41%;
+    cursor: pointer;
+    text-align: center;
+  }
+  .hdr-center {
+    width: 18%;
+    background: #000000;
+    border-left: 1px solid #1f1f1f;
+    border-right: 1px solid #1f1f1f;
+    text-align: center;
+    padding: 4px 2px;
+  }
+  .pname {
+    padding: 6px 4px;
+    font-size: 20px;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pname-active {
+    background: #1d4ed8;
+    background: -webkit-gradient(linear, left top, left bottom, from(#2563eb), to(#1e40af));
+    color: #ffffff;
+  }
+  .pname-idle {
+    background: #000000;
+    color: #737373;
+  }
+  .pscore {
+    padding: 8px 4px;
+    font-size: 62px;
+    font-weight: bold;
+    line-height: 1;
+    letter-spacing: -2px;
+  }
+  .pscore-active {
+    background: #f5f5f5;
+    color: #000000;
+  }
+  .pscore-idle {
+    background: #000000;
+    color: #ffffff;
+  }
+  .turn-lbl {
+    font-size: 11px;
+    font-weight: bold;
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .turn-badge {
+    width: 54px;
+    height: 54px;
+    line-height: 54px;
+    margin: 4px auto 2px auto;
+    border-radius: 8px;
+    -webkit-border-radius: 8px;
+    background: #1d4ed8;
+    background: -webkit-gradient(linear, left top, left bottom, from(#3b82f6), to(#1e3a8a));
+    border: 1px solid #60a5fa;
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+    font-family: "Courier New", Courier, monospace;
+  }
+  .sync-tag {
+    font-size: 10px;
+    font-family: "Courier New", Courier, monospace;
+    color: #737373;
+  }
+  .sync-ok {
+    color: #34d399;
+  }
+  /* Turn history */
+  .hist-wrap {
+    background: #000000;
+    padding: 4px 0;
+  }
+  .hist-row td {
+    height: 44px;
+    line-height: 44px;
+    font-family: "Courier New", Courier, monospace;
+  }
+  .hist-p1 {
+    width: 41%;
+    text-align: right;
+    padding-right: 12px;
+    font-size: 30px;
+    font-weight: bold;
+    color: #a3a3a3;
+  }
+  .hist-num {
+    width: 18%;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+    color: #737373;
+    border-left: 1px solid #737373;
+    border-right: 1px solid #737373;
+  }
+  .hist-p2 {
+    width: 41%;
+    text-align: left;
+    padding-left: 12px;
+    font-size: 30px;
+    font-weight: bold;
+    color: #a3a3a3;
+  }
+  .hist-arrow {
+    color: #ffffff;
+    font-size: 22px;
+  }
+  .hist-bust {
+    color: #f87171;
+  }
+  .hist-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    -webkit-border-radius: 5px;
+    background: #e5e5e5;
+    vertical-align: middle;
+  }
+  /* Blue status bar */
+  .status-bar {
+    background: #1d4ed8;
+    background: -webkit-gradient(linear, left top, left bottom, from(#2563eb), to(#1e3a8a));
+    border-top: 1px solid #60a5fa;
+    border-bottom: 1px solid #1e3a8a;
+    color: #ffffff;
+  }
+  .status-bar td {
+    padding: 4px 6px;
+  }
+  .sb-left {
+    width: 24%;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .sb-mid {
+    width: 52%;
+    text-align: center;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sb-right {
+    width: 24%;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .icon-btn {
+    display: inline-block;
+    padding: 5px 9px;
+    margin-right: 3px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 5px;
+    -webkit-border-radius: 5px;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .icon-btn:active {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  .checkout-txt {
+    color: #fde047;
+    font-family: "Courier New", Courier, monospace;
+  }
+  /* Match finished banner */
+  .win-banner {
+    background: #0a0a0a;
+    border-bottom: 2px solid #2563eb;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .win-title {
+    color: #facc15;
+    font-size: 17px;
+    font-weight: bold;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .win-next {
+    background: #000000;
+    border: 1px solid #333333;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    padding: 6px;
+    font-size: 13px;
+    color: #d4d4d4;
+    margin-bottom: 8px;
+  }
+  /* Action strip */
+  .action-tbl {
+    background: #000000;
+    border-bottom: 1px solid #262626;
+  }
+  .action-tbl td {
+    padding: 4px;
+  }
+  .act-side {
+    width: 24%;
+  }
+  .act-mid {
+    width: 52%;
+  }
+  .btn-blue {
+    width: 100%;
+    height: 48px;
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #1e3a8a;
+    background: -webkit-gradient(linear, left top, left bottom, from(#1d4ed8), to(#172554));
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn-blue:active {
+    background: #2563eb;
+  }
+  .btn-green {
+    width: 100%;
+    height: 54px;
+    border: 1px solid #34d399;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #059669;
+    background: -webkit-gradient(linear, left top, left bottom, from(#10b981), to(#047857));
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: bold;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .btn-dark {
+    width: 100%;
+    height: 54px;
+    border: 1px solid #525252;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #262626;
+    background: -webkit-gradient(linear, left top, left bottom, from(#404040), to(#171717));
+    color: #ffffff;
+    font-size: 24px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .input-box {
+    width: 100%;
+    height: 48px;
+    border: 1px solid #525252;
+    border-radius: 5px;
+    -webkit-border-radius: 5px;
+    background: #000000;
+    padding: 0 10px;
+  }
+  .input-val {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 32px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 46px;
+  }
+  .input-empty {
+    color: #404040;
+  }
+  .input-filled {
+    color: #ffffff;
+  }
+  /* Keypad */
+  .kp-tbl {
+    background: #0a0a0a;
+    padding: 2px;
+  }
+  .kp-tbl td {
+    padding: 3px;
+  }
+  .kp-quick {
+    width: 14%;
+  }
+  .kp-num {
+    width: 24%;
+  }
+  .btn-num {
+    width: 100%;
+    height: 54px;
+    border: 1px solid #737373;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #d4d4d4;
+    background: -webkit-gradient(linear, left top, left bottom, from(#f5f5f5), to(#a3a3a3));
+    color: #000000;
+    font-size: 30px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .btn-num:active {
+    background: #ffffff;
+  }
+  .btn-quick {
+    width: 100%;
+    height: 54px;
+    border: 1px solid #262626;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #0a0a0a;
+    color: #a3a3a3;
+    font-size: 20px;
+    font-weight: bold;
+    font-family: "Courier New", Courier, monospace;
+    cursor: pointer;
+  }
+  .btn-quick:active {
+    color: #34d399;
+    background: #171717;
+  }
+  .btn-bust {
+    width: 100%;
+    height: 54px;
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #1e3a8a;
+    background: -webkit-gradient(linear, left top, left bottom, from(#1d4ed8), to(#172554));
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  /* Settings drawer */
+  .drawer {
+    background: #111111;
+    border-bottom: 2px solid #262626;
+    padding: 8px;
+    font-size: 13px;
+  }
+  .drawer input[type="text"],
+  .drawer select {
+    background: #000000;
+    color: #34d399;
+    border: 1px solid #404040;
+    border-radius: 4px;
+    -webkit-border-radius: 4px;
+    padding: 5px 6px;
+    font-size: 14px;
+    font-weight: bold;
+    font-family: "Courier New", Courier, monospace;
+  }
+  .sm-btn {
+    padding: 6px 10px;
+    border-radius: 5px;
+    -webkit-border-radius: 5px;
+    border: 1px solid #3b82f6;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .sm-btn-gray {
+    border: 1px solid #525252;
+    background: #262626;
+    color: #e5e5e5;
+  }
+  .sm-btn-green {
+    border: 1px solid #10b981;
+    background: #059669;
+    color: #ffffff;
+  }
+  /* Modal overlay */
+  .modal-bg {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.92);
+    z-index: 100;
+    padding: 16px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .modal-box {
+    max-width: 520px;
+    margin: 24px auto;
+    background: #000000;
+    border: 2px solid #2563eb;
+    border-radius: 12px;
+    -webkit-border-radius: 12px;
+    overflow: hidden;
+  }
+  .modal-hdr {
+    background: #1d4ed8;
+    background: -webkit-gradient(linear, left top, left bottom, from(#2563eb), to(#1e3a8a));
+    padding: 12px 14px;
+    font-size: 18px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: #ffffff;
+  }
+  .modal-body {
+    padding: 14px;
+    text-align: center;
+  }
+  .player-card {
+    width: 100%;
+    padding: 16px 8px;
+    border: 2px solid #525252;
+    border-radius: 10px;
+    -webkit-border-radius: 10px;
+    background: #0f0f0f;
+    color: #ffffff;
+    cursor: pointer;
+    text-align: center;
+  }
+  .player-card-ready {
+    border-color: #10b981;
+    background: #052e16;
+  }
+  .player-card-active {
+    border-color: #3b82f6;
+  }
+  .pc-lbl {
+    font-size: 11px;
+    font-weight: bold;
+    color: #60a5fa;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .pc-name {
+    font-size: 20px;
+    font-weight: bold;
+    margin: 8px 0;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pc-btn {
+    display: inline-block;
+    width: 100%;
+    padding: 7px 4px;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+  .pc-btn-ready {
+    background: #059669;
+  }
+  .list-item {
+    border: 1px solid #262626;
+    background: #0a0a0a;
+    border-radius: 6px;
+    -webkit-border-radius: 6px;
+    padding: 8px;
+    margin-bottom: 6px;
+    text-align: left;
+  }
+  .notice-bar {
+    background: #7f1d1d;
+    border-bottom: 1px solid #ef4444;
+    color: #fecaca;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div id="root" class="app"></div>
+
+<script type="text/javascript">
+(function() {
+  /* =====================================================================
+     PURE ES5 DARTS SCOREKEEPER FOR iPAD 1 (iOS 5.1.1 / Safari 5.1)
+     Zero external dependencies, zero ES6 syntax, zero CSS Grid/Flexbox.
+     ===================================================================== */
+
+  var IMPOSSIBLE = {
+    163: 1, 166: 1, 169: 1, 172: 1, 173: 1, 175: 1, 176: 1, 178: 1, 179: 1
+  };
+  var BOGEY = {
+    159: 1, 162: 1, 163: 1, 165: 1, 166: 1, 168: 1, 169: 1
+  };
+  var CHECKOUTS = {
+    170: "T20 T20 BULL", 167: "T20 T19 BULL", 164: "T20 T18 BULL", 161: "T20 T17 BULL",
+    160: "T20 T20 D20", 158: "T20 T20 D19", 157: "T20 T19 D20", 156: "T20 T20 D18",
+    155: "T20 T19 D19", 154: "T20 T18 D20", 153: "T20 T19 D18", 152: "T20 T20 D16",
+    151: "T20 T17 D20", 150: "T20 T18 D18", 149: "T20 T19 D16", 148: "T20 T16 D20",
+    147: "T20 T17 D18", 146: "T20 T18 D16", 145: "T20 T15 D20", 144: "T20 T20 D12",
+    143: "T20 T17 D16", 142: "T20 T14 D20", 141: "T20 T19 D12", 140: "T20 T16 D16",
+    139: "T20 T13 D20", 138: "T20 T18 D12", 137: "T19 T16 D16", 136: "T20 T20 D8",
+    135: "T20 T17 D12", 134: "T20 T14 D16", 133: "T20 T19 D8", 132: "T20 T16 D12",
+    131: "T20 T13 D16", 130: "T20 T18 D8", 129: "T19 T16 D12", 128: "T18 T14 D16",
+    127: "T20 T17 D8", 126: "T19 T19 D16", 125: "BULL T17 D12", 124: "T20 T16 D8",
+    123: "T19 T16 D9", 122: "T18 T20 D4", 121: "T20 T15 D8", 120: "T20 20 D20",
+    119: "T19 T10 D16", 118: "T20 18 D20", 117: "T20 17 D20", 116: "T20 16 D20",
+    115: "T20 15 D20", 114: "T20 14 D20", 113: "T20 13 D20", 112: "T20 12 D20",
+    111: "T20 19 D16", 110: "T20 10 D20", 109: "T20 17 D16", 108: "T20 16 D16",
+    107: "T19 18 D16", 106: "T20 14 D16", 105: "T20 13 D16", 104: "T18 18 D16",
+    103: "T20 3 D20", 102: "T20 10 D16", 101: "T17 10 D20", 100: "T20 D20",
+    99: "T19 10 D16", 98: "T20 D19", 97: "T19 D20", 96: "T20 D18",
+    95: "T19 D19", 94: "T18 D20", 93: "T19 D18", 92: "T20 D16",
+    91: "T17 D20", 90: "T20 D15", 89: "T19 D16", 88: "T20 D14",
+    87: "T17 D18", 86: "T18 D16", 85: "T15 D20", 84: "T20 D12",
+    83: "T17 D16", 82: "T14 D20", 81: "T19 D12", 80: "T20 D10",
+    79: "T13 D20", 78: "T18 D12", 77: "T19 D10", 76: "T20 D8",
+    75: "T17 D12", 74: "T14 D16", 73: "T19 D8", 72: "T16 D12",
+    71: "T13 D16", 70: "T18 D8", 69: "T15 D12", 68: "T20 D4",
+    67: "T17 D8", 66: "T10 D18", 65: "T19 D4", 64: "T16 D8",
+    63: "T13 D12", 62: "T10 D16", 61: "T15 D8", 60: "20 D20",
+    59: "19 D20", 58: "18 D20", 57: "17 D20", 56: "16 D20",
+    55: "15 D20", 54: "14 D20", 53: "13 D20", 52: "12 D20",
+    51: "19 D16", 50: "BULL", 49: "17 D16", 48: "16 D16",
+    47: "15 D16", 46: "6 D20", 45: "13 D16", 44: "4 D20",
+    43: "3 D20", 42: "6 D18", 41: "9 D16", 40: "D20",
+    39: "7 D16", 38: "D19", 37: "5 D16", 36: "D18",
+    35: "3 D16", 34: "D17", 33: "1 D16", 32: "D16",
+    31: "15 D8", 30: "D15", 29: "13 D8", 28: "D14",
+    27: "11 D8", 26: "D13", 25: "9 D8", 24: "D12",
+    23: "7 D8", 22: "D11", 21: "5 D8", 20: "D10",
+    19: "3 D8", 18: "D9", 17: "1 D8", 16: "D8",
+    15: "7 D4", 14: "D7", 13: "5 D4", 12: "D6",
+    11: "3 D4", 10: "D5", 9: "1 D4", 8: "D4",
+    7: "3 D2", 6: "D3", 5: "1 D2", 4: "D2",
+    3: "1 D1", 2: "D1"
+  };
+
+  function getParam(name) {
+    var s = window.location.search;
+    if (!s || s.length < 2) return "";
+    var parts = s.substring(1).split("&");
+    for (var i = 0; i < parts.length; i++) {
+      var kv = parts[i].split("=");
+      if (decodeURIComponent(kv[0]) === name) {
+        return kv.length > 1 ? decodeURIComponent(kv[1].replace(/\+/g, " ")) : "";
+      }
+    }
+    return "";
+  }
+
+  function esc(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function normBoard(code) {
+    if (!code) return "";
+    return String(code).replace(/^\s+|\s+$/g, "").toUpperCase();
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  var roomCode = (getParam("room") || "DARTS-0000").toUpperCase();
+  var boardCode = normBoard(getParam("board"));
+  var myClientId = "ipad1_" + Math.floor(Math.random() * 1000000);
+
+  var config = {
+    startingScore: 501,
+    legsPerSet: 3,
+    setsToWin: 1,
+    showRemoteCheckouts: true,
+    groupStageEnabled: true,
+    boardPrefix: "B",
+    matchTitle: "Match"
+  };
+
+  var gameState = {
+    p1Name: "Player 1",
+    p2Name: "Player 2",
+    p1Score: 501,
+    p2Score: 501,
+    p1Legs: 0,
+    p2Legs: 0,
+    p1Sets: 0,
+    p2Sets: 0,
+    p1TotalScored: 0,
+    p1DartsThrown: 0,
+    p1MatchDartsThrown: 0,
+    p2TotalScored: 0,
+    p2DartsThrown: 0,
+    p2MatchDartsThrown: 0,
+    startingPlayer: 1,
+    currentPlayer: 1,
+    lastTurnScore: null,
+    matchWinner: null,
+    bust: false,
+    p1Turns: [],
+    p2Turns: []
+  };
+
+  var matchQueue = [];
+  var groups = [];
+  var tournament = [];
+  var activeBracketMatchId = null;
+  var activeGroupMatchRef = null;
+  var undoStack = [];
+  var inputBuffer = "";
+  var noticeMsg = "";
+  var noticeTimer = null;
+
+  var settingsOpen = false;
+  var loadModalOpen = false;
+  var checkInOpen = false;
+  var p1Ready = false;
+  var p2Ready = false;
+  var bullOffOpen = false;
+  var autoNextTimer = null;
+  var autoNextSec = 0;
+  var wsConnected = false;
+
+  function showNotice(msg) {
+    noticeMsg = msg;
+    if (noticeTimer) clearTimeout(noticeTimer);
+    render();
+    noticeTimer = setTimeout(function() {
+      noticeMsg = "";
+      render();
+    }, 3000);
+  }
+
+  function matchesBoard(itemBoard, targetBoard) {
+    var target = normBoard(targetBoard);
+    if (!target) return true;
+    var item = normBoard(itemBoard);
+    if (!item) return false;
+    if (item === target) return true;
+    var prefix = normBoard(config.boardPrefix !== undefined ? config.boardPrefix : "B");
+    if (/^\d+$/.test(target) && prefix && item === prefix + target) return true;
+    if (prefix && target === prefix + item && /^\d+$/.test(item)) return true;
+    return false;
+  }
+
+  function isGroupMatchReady(gIdx, mIdx, m) {
+    if (!m || config.groupStageEnabled === false) return false;
+    var p1 = (m.p1Name || "").replace(/^\s+|\s+$/g, "");
+    var p2 = (m.p2Name || "").replace(/^\s+|\s+$/g, "");
+    if (!p1 || !p2 || p1.toUpperCase() === "TBD" || p2.toUpperCase() === "TBD") return false;
+    var isLive = activeGroupMatchRef && activeGroupMatchRef.groupIndex === gIdx && activeGroupMatchRef.matchIndex === mIdx;
+    if (isLive) return gameState.matchWinner === null;
+    return m.winner === null;
+  }
+
+  function isBracketMatchReady(m) {
+    if (!m) return false;
+    var p1 = (m.p1 || "").replace(/^\s+|\s+$/g, "").toUpperCase();
+    var p2 = (m.p2 || "").replace(/^\s+|\s+$/g, "").toUpperCase();
+    if (!p1 || !p2 || p1 === "TBD" || p2 === "TBD" || p1 === "BYE" || p2 === "BYE") return false;
+    var isLive = activeBracketMatchId === m.id;
+    if (isLive) return gameState.matchWinner === null;
+    return m.winner === null;
+  }
+
+  function findNextMatch() {
+    var i, gIdx, mIdx, m, g;
+    for (i = 0; i < matchQueue.length; i++) {
+      m = matchQueue[i];
+      if (m && m.p1 && m.p2 && matchesBoard(m.board, boardCode)) {
+        return { type: "queue", idx: i, label: "Queue #" + (i + 1), p1: m.p1, p2: m.p2 };
+      }
+    }
+    for (gIdx = 0; gIdx < groups.length; gIdx++) {
+      g = groups[gIdx];
+      if (!g || !g.matches) continue;
+      for (mIdx = 0; mIdx < g.matches.length; mIdx++) {
+        m = g.matches[mIdx];
+        if (isGroupMatchReady(gIdx, mIdx, m) && matchesBoard(m.board, boardCode)) {
+          return { type: "group", groupIndex: gIdx, matchIndex: mIdx, label: g.name, p1: m.p1Name, p2: m.p2Name };
+        }
+      }
+    }
+    for (i = 0; i < tournament.length; i++) {
+      m = tournament[i];
+      if (isBracketMatchReady(m) && matchesBoard(m.board, boardCode)) {
+        return { type: "bracket", matchId: m.id, label: m.round, p1: m.p1, p2: m.p2 };
+      }
+    }
+    return null;
+  }
+
+  function clearAutoNext(doRender) {
+    if (autoNextTimer) {
+      clearInterval(autoNextTimer);
+      autoNextTimer = null;
+    }
+    autoNextSec = 0;
+    if (doRender) render();
+  }
+
+  function startAutoNext() {
+    clearAutoNext(false);
+    if (!findNextMatch()) return;
+    autoNextSec = 120;
+    autoNextTimer = setInterval(function() {
+      if (!gameState.matchWinner) {
+        clearAutoNext(false);
+        return;
+      }
+      autoNextSec--;
+      if (autoNextSec <= 0) {
+        clearAutoNext(false);
+        loadNextMatch();
+        return;
+      }
+      var el = document.getElementById("ipad-countdown");
+      if (el) {
+        el.innerHTML = formatTime(autoNextSec);
+      }
+    }, 1000);
+  }
+
+  function formatTime(sec) {
+    if (sec < 0) sec = 0;
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function syncActiveMatch() {
+    var s1 = config.setsToWin > 1 ? gameState.p1Sets : gameState.p1Legs;
+    var s2 = config.setsToWin > 1 ? gameState.p2Sets : gameState.p2Legs;
+    if (activeBracketMatchId !== null && tournament[activeBracketMatchId]) {
+      var bm = tournament[activeBracketMatchId];
+      bm.p1 = gameState.p1Name;
+      bm.p2 = gameState.p2Name;
+      bm.p1Score = s1;
+      bm.p2Score = s2;
+      bm.winner = gameState.matchWinner ? gameState.matchWinner : (s1 > s2 ? 1 : (s2 > s1 ? 2 : null));
+      if (gameState.matchWinner && bm.nextMatch !== null && tournament[bm.nextMatch]) {
+        tournament[bm.nextMatch][bm.nextSlot] = gameState.matchWinner === 1 ? bm.p1 : bm.p2;
+      }
+    } else if (activeGroupMatchRef !== null && groups[activeGroupMatchRef.groupIndex]) {
+      var grp = groups[activeGroupMatchRef.groupIndex];
+      var gm = grp.matches[activeGroupMatchRef.matchIndex];
+      if (gm) {
+        gm.p1Name = gameState.p1Name;
+        gm.p2Name = gameState.p2Name;
+        gm.p1Score = String(s1);
+        gm.p2Score = String(s2);
+        gm.winner = gameState.matchWinner ? gameState.matchWinner : (s1 > s2 ? 1 : (s2 > s1 ? 2 : null));
+      }
+    }
+  }
+
+  function resetMatchState() {
+    gameState.p1Score = config.startingScore;
+    gameState.p2Score = config.startingScore;
+    gameState.p1Legs = 0;
+    gameState.p2Legs = 0;
+    gameState.p1Sets = 0;
+    gameState.p2Sets = 0;
+    gameState.p1TotalScored = 0;
+    gameState.p1DartsThrown = 0;
+    gameState.p1MatchDartsThrown = 0;
+    gameState.p2TotalScored = 0;
+    gameState.p2DartsThrown = 0;
+    gameState.p2MatchDartsThrown = 0;
+    gameState.currentPlayer = gameState.startingPlayer;
+    gameState.lastTurnScore = null;
+    gameState.matchWinner = null;
+    gameState.bust = false;
+    gameState.p1Turns = [];
+    gameState.p2Turns = [];
+    undoStack = [];
+    inputBuffer = "";
+    clearAutoNext(false);
+    checkInOpen = true;
+    p1Ready = false;
+    p2Ready = false;
+    bullOffOpen = false;
+  }
+
+  function loadQueueMatch(idx) {
+    var m = matchQueue[idx];
+    if (!m) return;
+    gameState.p1Name = m.p1;
+    gameState.p2Name = m.p2;
+    config.matchTitle = m.p1 + " vs " + m.p2;
+    matchQueue.splice(idx, 1);
+    activeBracketMatchId = null;
+    activeGroupMatchRef = null;
+    loadModalOpen = false;
+    resetMatchState();
+    syncActiveMatch();
+    render();
+    saveLocal();
+  }
+
+  function loadGroupMatch(gIdx, mIdx) {
+    var g = groups[gIdx];
+    if (!g || !g.matches[mIdx]) return;
+    var m = g.matches[mIdx];
+    activeGroupMatchRef = { groupIndex: gIdx, matchIndex: mIdx };
+    activeBracketMatchId = null;
+    gameState.p1Name = m.p1Name;
+    gameState.p2Name = m.p2Name;
+    config.matchTitle = g.name + ": " + m.p1Name + " vs " + m.p2Name;
+    m.p1Score = "0";
+    m.p2Score = "0";
+    m.winner = null;
+    loadModalOpen = false;
+    resetMatchState();
+    syncActiveMatch();
+    render();
+    saveLocal();
+  }
+
+  function loadBracketMatch(id) {
+    var m = tournament[id];
+    if (!m) return;
+    activeBracketMatchId = id;
+    activeGroupMatchRef = null;
+    gameState.p1Name = m.p1 || "Player 1";
+    gameState.p2Name = m.p2 || "Player 2";
+    config.matchTitle = m.round;
+    m.p1Score = "0";
+    m.p2Score = "0";
+    m.winner = null;
+    loadModalOpen = false;
+    resetMatchState();
+    syncActiveMatch();
+    render();
+    saveLocal();
+  }
+
+  function loadNextMatch() {
+    clearAutoNext(false);
+    var next = findNextMatch();
+    if (!next) {
+      showNotice("No next match available.");
+      return;
+    }
+    if (next.type === "queue") loadQueueMatch(next.idx);
+    else if (next.type === "group") loadGroupMatch(next.groupIndex, next.matchIndex);
+    else if (next.type === "bracket") loadBracketMatch(next.matchId);
+  }
+
+  function handleNum(d) {
+    if (gameState.matchWinner) return;
+    if (inputBuffer === "0") {
+      inputBuffer = d;
+    } else {
+      if (inputBuffer.length >= 3) return;
+      if (parseInt(inputBuffer + d, 10) > 180) return;
+      inputBuffer = inputBuffer + d;
+    }
+    render();
+  }
+
+  function handleBack() {
+    inputBuffer = inputBuffer.slice(0, inputBuffer.length - 1);
+    render();
+  }
+
+  function handleClear() {
+    inputBuffer = "";
+    render();
+  }
+
+  function handleEnter(forcedVal) {
+    if (gameState.matchWinner) return;
+    var raw = (forcedVal !== undefined) ? String(forcedVal) : inputBuffer;
+    if (raw === "") return;
+    var score = parseInt(raw, 10);
+    if (isNaN(score) || score < 0) return;
+    if (score > 180) {
+      inputBuffer = "";
+      showNotice("Score cannot exceed 180.");
+      return;
+    }
+    if (IMPOSSIBLE[score]) {
+      inputBuffer = "";
+      showNotice(score + " is impossible with 3 darts.");
+      return;
+    }
+    var isP1 = gameState.currentPlayer === 1;
+    var cur = isP1 ? gameState.p1Score : gameState.p2Score;
+    if (score === cur && BOGEY[cur]) {
+      inputBuffer = "";
+      showNotice(cur + " cannot be checked out.");
+      return;
+    }
+
+    undoStack.push(clone(gameState));
+    if (!gameState.p1Turns) gameState.p1Turns = [];
+    if (!gameState.p2Turns) gameState.p2Turns = [];
+
+    var nextScore = cur - score;
+    gameState.bust = false;
+    gameState.lastTurnScore = score;
+
+    if (isP1) {
+      gameState.p1DartsThrown += 3;
+      gameState.p1MatchDartsThrown += 3;
+    } else {
+      gameState.p2DartsThrown += 3;
+      gameState.p2MatchDartsThrown += 3;
+    }
+
+    if (nextScore < 0 || nextScore === 1) {
+      gameState.bust = true;
+      if (isP1) gameState.p1Turns.push({ label: "BUST", bust: true });
+      else gameState.p2Turns.push({ label: "BUST", bust: true });
+      gameState.currentPlayer = isP1 ? 2 : 1;
+    } else if (nextScore === 0) {
+      if (isP1) {
+        gameState.p1TotalScored += cur;
+        gameState.p1Legs++;
+      } else {
+        gameState.p2TotalScored += cur;
+        gameState.p2Legs++;
+      }
+      gameState.p1Score = config.startingScore;
+      gameState.p2Score = config.startingScore;
+      gameState.p1DartsThrown = 0;
+      gameState.p2DartsThrown = 0;
+      gameState.p1Turns = [];
+      gameState.p2Turns = [];
+
+      var setWon = isP1 ? (gameState.p1Legs >= config.legsPerSet) : (gameState.p2Legs >= config.legsPerSet);
+      if (setWon) {
+        if (isP1) gameState.p1Sets++;
+        else gameState.p2Sets++;
+      }
+      if (gameState.p1Sets >= config.setsToWin) gameState.matchWinner = 1;
+      else if (gameState.p2Sets >= config.setsToWin) gameState.matchWinner = 2;
+
+      if (!gameState.matchWinner && setWon) {
+        gameState.p1Legs = 0;
+        gameState.p2Legs = 0;
+      }
+      if (!gameState.matchWinner) {
+        gameState.startingPlayer = gameState.startingPlayer === 1 ? 2 : 1;
+        gameState.currentPlayer = gameState.startingPlayer;
+      }
+    } else {
+      if (isP1) {
+        gameState.p1TotalScored += score;
+        gameState.p1Score = nextScore;
+        gameState.p1Turns.push({ label: String(score) });
+      } else {
+        gameState.p2TotalScored += score;
+        gameState.p2Score = nextScore;
+        gameState.p2Turns.push({ label: String(score) });
+      }
+      gameState.currentPlayer = isP1 ? 2 : 1;
+    }
+
+    inputBuffer = "";
+    syncActiveMatch();
+    if (gameState.matchWinner) {
+      startAutoNext();
+    }
+    render();
+    saveLocal();
+  }
+
+  function handleBust() {
+    if (gameState.matchWinner) return;
+    undoStack.push(clone(gameState));
+    if (!gameState.p1Turns) gameState.p1Turns = [];
+    if (!gameState.p2Turns) gameState.p2Turns = [];
+    var isP1 = gameState.currentPlayer === 1;
+    if (isP1) {
+      gameState.p1DartsThrown += 3;
+      gameState.p1MatchDartsThrown += 3;
+      gameState.p1Turns.push({ label: "BUST", bust: true });
+    } else {
+      gameState.p2DartsThrown += 3;
+      gameState.p2MatchDartsThrown += 3;
+      gameState.p2Turns.push({ label: "BUST", bust: true });
+    }
+    gameState.bust = true;
+    gameState.lastTurnScore = 0;
+    gameState.currentPlayer = isP1 ? 2 : 1;
+    inputBuffer = "";
+    syncActiveMatch();
+    render();
+    saveLocal();
+  }
+
+  function handleUndo() {
+    if (undoStack.length === 0) return;
+    gameState = undoStack.pop();
+    if (!gameState.matchWinner) clearAutoNext(false);
+    syncActiveMatch();
+    render();
+    saveLocal();
+  }
+
+  function saveLocal() {
+    try {
+      localStorage.setItem("darts_ipad1_state", JSON.stringify({
+        gameState: gameState,
+        config: config,
+        roomCode: roomCode,
+        boardCode: boardCode
+      }));
+    } catch (e) {}
+  }
+
+  function loadLocal() {
+    try {
+      var raw = localStorage.getItem("darts_ipad1_state");
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (data.gameState) gameState = data.gameState;
+      if (data.config) {
+        if (data.config.startingScore) config.startingScore = data.config.startingScore;
+        if (data.config.legsPerSet) config.legsPerSet = data.config.legsPerSet;
+        if (data.config.setsToWin) config.setsToWin = data.config.setsToWin;
+        if (data.config.showRemoteCheckouts !== undefined) config.showRemoteCheckouts = data.config.showRemoteCheckouts;
+      }
+      if (!getParam("room") && data.roomCode) roomCode = data.roomCode;
+      if (!getParam("board") && data.boardCode) boardCode = data.boardCode;
+    } catch (e) {}
+  }
+
+  /* Expose handlers globally for inline onclick attributes */
+  window._d = {
+    num: handleNum,
+    back: handleBack,
+    clr: handleClear,
+    ent: function() { handleEnter(); },
+    quick: function(v) { handleEnter(v); },
+    miss: function() { handleEnter(0); },
+    bust: handleBust,
+    undo: handleUndo,
+    setP: function(n) {
+      gameState.startingPlayer = n;
+      gameState.currentPlayer = n;
+      render();
+      saveLocal();
+    },
+    toggleSettings: function() {
+      settingsOpen = !settingsOpen;
+      render();
+    },
+    toggleLoad: function(open) {
+      loadModalOpen = !!open;
+      render();
+    },
+    toggleCheckouts: function(el) {
+      config.showRemoteCheckouts = !!el.checked;
+      render();
+      saveLocal();
+    },
+    setStartScore: function(val) {
+      config.startingScore = parseInt(val, 10) || 501;
+      resetMatchState();
+      render();
+      saveLocal();
+    },
+    applySettings: function() {
+      var rEl = document.getElementById("set-room");
+      var bEl = document.getElementById("set-board");
+      var p1El = document.getElementById("set-p1");
+      var p2El = document.getElementById("set-p2");
+      if (rEl && rEl.value) roomCode = rEl.value.replace(/^\s+|\s+$/g, "").toUpperCase();
+      if (bEl) boardCode = normBoard(bEl.value);
+      if (p1El && p1El.value) gameState.p1Name = p1El.value;
+      if (p2El && p2El.value) gameState.p2Name = p2El.value;
+      settingsOpen = false;
+      render();
+      saveLocal();
+    },
+    newMatch: function() {
+      resetMatchState();
+      settingsOpen = false;
+      render();
+      saveLocal();
+    },
+    ready: function(p) {
+      if (p === 1) p1Ready = !p1Ready;
+      if (p === 2) p2Ready = !p2Ready;
+      if (p1Ready && p2Ready) {
+        checkInOpen = false;
+        bullOffOpen = true;
+      }
+      render();
+    },
+    skipCheckIn: function() {
+      checkInOpen = false;
+      bullOffOpen = true;
+      render();
+    },
+    bullWinner: function(p) {
+      gameState.startingPlayer = p;
+      gameState.currentPlayer = p;
+      bullOffOpen = false;
+      render();
+      saveLocal();
+    },
+    bullRandom: function() {
+      var w = Math.random() < 0.5 ? 1 : 2;
+      gameState.startingPlayer = w;
+      gameState.currentPlayer = w;
+      bullOffOpen = false;
+      render();
+      saveLocal();
+    },
+    skipBull: function() {
+      bullOffOpen = false;
+      render();
+    },
+    nextMatch: loadNextMatch,
+    cancelTimer: function() { clearAutoNext(true); },
+    restartTimer: function() { startAutoNext(); render(); },
+    loadQ: loadQueueMatch,
+    loadG: loadGroupMatch,
+    loadB: loadBracketMatch
+  };
+
+  function render() {
+    var root = document.getElementById("root");
+    if (!root) return;
+
+    var p1Turns = gameState.p1Turns || [];
+    var p2Turns = gameState.p2Turns || [];
+    var maxDone = p1Turns.length > p2Turns.length ? p1Turns.length : p2Turns.length;
+    var activeDone = gameState.currentPlayer === 1 ? p1Turns.length : p2Turns.length;
+    var curTurn = activeDone + 1;
+    if (maxDone > curTurn) curTurn = maxDone;
+    if (curTurn < 1) curTurn = 1;
+
+    var totalRows = 5;
+    var endTurn = curTurn > totalRows ? curTurn : totalRows;
+    var startTurn = endTurn - totalRows + 1;
+
+    var isP1 = gameState.currentPlayer === 1 && !gameState.matchWinner;
+    var isP2 = gameState.currentPlayer === 2 && !gameState.matchWinner;
+    var activeScore = gameState.currentPlayer === 1 ? gameState.p1Score : gameState.p2Score;
+    var outHint = (config.showRemoteCheckouts && !gameState.matchWinner && CHECKOUTS[activeScore]) ? CHECKOUTS[activeScore] : "";
+    var showSets = config.setsToWin > 1;
+    var statusTxt = outHint
+      ? '<span class="checkout-txt">OUT: ' + esc(outHint) + '</span>'
+      : (showSets
+          ? 'Set ' + (gameState.p1Sets + gameState.p2Sets + 1) + ' &nbsp; ' + gameState.p1Sets + ' - ' + gameState.p2Sets + ' (L ' + gameState.p1Legs + '-' + gameState.p2Legs + ')'
+          : 'Leg ' + (gameState.p1Legs + gameState.p2Legs + 1) + ' &nbsp; ' + gameState.p1Legs + ' - ' + gameState.p2Legs);
+
+    var h = "";
+
+    if (noticeMsg) {
+      h += '<div class="notice-bar">' + esc(noticeMsg) + '</div>';
+    }
+
+    if (settingsOpen) {
+      h += '<div class="drawer">';
+      h += '<table><tr>';
+      h += '<td style="width:50%;padding-right:4px;">Room:<br><input type="text" id="set-room" value="' + esc(roomCode) + '" style="width:100%;"></td>';
+      h += '<td style="width:50%;padding-left:4px;">Board:<br><input type="text" id="set-board" value="' + esc(boardCode) + '" placeholder="ALL" style="width:100%;"></td>';
+      h += '</tr><tr>';
+      h += '<td style="padding-top:6px;padding-right:4px;">Player 1:<br><input type="text" id="set-p1" value="' + esc(gameState.p1Name) + '" style="width:100%;"></td>';
+      h += '<td style="padding-top:6px;padding-left:4px;">Player 2:<br><input type="text" id="set-p2" value="' + esc(gameState.p2Name) + '" style="width:100%;"></td>';
+      h += '</tr></table>';
+      h += '<div style="margin-top:8px;text-align:center;">';
+      h += '<label style="margin-right:10px;font-weight:bold;"><input type="checkbox" onclick="window._d.toggleCheckouts(this)"' + (config.showRemoteCheckouts ? ' checked' : '') + '> Checkouts</label>';
+      h += '<select onchange="window._d.setStartScore(this.value)" style="margin-right:10px;">';
+      h += '<option value="301"' + (config.startingScore === 301 ? ' selected' : '') + '>301</option>';
+      h += '<option value="501"' + (config.startingScore === 501 ? ' selected' : '') + '>501</option>';
+      h += '<option value="701"' + (config.startingScore === 701 ? ' selected' : '') + '>701</option>';
+      h += '</select>';
+      h += '<button class="sm-btn" onclick="window._d.applySettings()" style="margin-right:6px;">Save</button>';
+      h += '<button class="sm-btn sm-btn-gray" onclick="window._d.newMatch()">New Leg</button>';
+      h += '</div></div>';
+    }
+
+    /* Top 3-Column Scoreboard */
+    h += '<table class="hdr-table"><tr>';
+    h += '<td class="hdr-pcell" onclick="window._d.setP(1)">';
+    h += '<div class="pname ' + (isP1 ? 'pname-active' : 'pname-idle') + '">' + esc(gameState.p1Name) + '</div>';
+    h += '<div class="pscore ' + (isP1 ? 'pscore-active' : 'pscore-idle') + '">' + gameState.p1Score + '</div>';
+    h += '</td>';
+    h += '<td class="hdr-center">';
+    h += '<div class="turn-lbl">Turn</div>';
+    h += '<div class="turn-badge">' + curTurn + '</div>';
+    h += '<div class="sync-tag' + (wsConnected ? ' sync-ok' : '') + '">' + (boardCode ? esc(boardCode) : 'LOCAL') + '</div>';
+    h += '</td>';
+    h += '<td class="hdr-pcell" onclick="window._d.setP(2)">';
+    h += '<div class="pname ' + (isP2 ? 'pname-active' : 'pname-idle') + '">' + esc(gameState.p2Name) + '</div>';
+    h += '<div class="pscore ' + (isP2 ? 'pscore-active' : 'pscore-idle') + '">' + gameState.p2Score + '</div>';
+    h += '</td>';
+    h += '</tr></table>';
+
+    /* Last 5 Turns History */
+    h += '<div class="hist-wrap"><table>';
+    for (var i = 0; i < totalRows; i++) {
+      var tn = startTurn + i;
+      var idx = tn - 1;
+      var e1 = p1Turns[idx];
+      var e2 = p2Turns[idx];
+      var p1Act = !gameState.matchWinner && gameState.currentPlayer === 1 && tn === (p1Turns.length + 1);
+      var p2Act = !gameState.matchWinner && gameState.currentPlayer === 2 && tn === (p2Turns.length + 1);
+
+      var t1 = e1
+        ? '<span class="' + (e1.bust ? 'hist-bust' : '') + '">' + esc(e1.label) + '</span>' + ((e1.bust || parseInt(e1.label, 10) >= 100) ? ' <span class="hist-dot"></span>' : '')
+        : (p1Act ? '<span class="hist-arrow">&#9664;</span>' : (tn <= maxDone ? '<span style="color:#404040;">---</span>' : ''));
+      var t2 = e2
+        ? ((e2.bust || parseInt(e2.label, 10) >= 100) ? '<span class="hist-dot"></span> ' : '') + '<span class="' + (e2.bust ? 'hist-bust' : '') + '">' + esc(e2.label) + '</span>'
+        : (p2Act ? '<span class="hist-arrow">&#9654;</span>' : (tn <= maxDone ? '<span style="color:#404040;">---</span>' : ''));
+
+      h += '<tr class="hist-row">';
+      h += '<td class="hist-p1">' + t1 + '</td>';
+      h += '<td class="hist-num">' + tn + '</td>';
+      h += '<td class="hist-p2">' + t2 + '</td>';
+      h += '</tr>';
+    }
+    h += '</table></div>';
+
+    /* Blue Status Bar */
+    h += '<table class="status-bar"><tr>';
+    h += '<td class="sb-left">';
+    h += '<span class="icon-btn" onclick="window._d.toggleLoad(true)">&#9776;</span>';
+    h += '<span class="icon-btn" onclick="window._d.toggleSettings()">&#9881;</span>';
+    h += '</td>';
+    h += '<td class="sb-mid">' + statusTxt + '</td>';
+    h += '<td class="sb-right">';
+    h += '<a class="icon-btn" href="index.html?room=' + encodeURIComponent(roomCode) + '">PC</a>';
+    h += '</td>';
+    h += '</tr></table>';
+
+    /* Match Finished Banner */
+    if (gameState.matchWinner) {
+      var winner = gameState.matchWinner === 1 ? gameState.p1Name : gameState.p2Name;
+      var nxt = findNextMatch();
+      h += '<div class="win-banner">';
+      h += '<div class="win-title">' + esc(winner) + ' Wins!</div>';
+      if (nxt) {
+        h += '<div class="win-next">Next: ' + esc(nxt.label) + ' &mdash; <b>' + esc(nxt.p1) + ' vs ' + esc(nxt.p2) + '</b></div>';
+        h += '<button class="sm-btn" onclick="window._d.nextMatch()" style="padding:10px 18px;font-size:15px;margin-right:8px;">NEXT MATCH' + (autoNextTimer ? ' (<span id="ipad-countdown">' + formatTime(autoNextSec) + '</span>)' : '') + '</button>';
+        h += autoNextTimer
+          ? '<button class="sm-btn sm-btn-gray" onclick="window._d.cancelTimer()" style="padding:10px 12px;">Cancel</button>'
+          : '<button class="sm-btn sm-btn-gray" onclick="window._d.restartTimer()" style="padding:10px 12px;">2:00 Timer</button>';
+      } else {
+        h += '<button class="sm-btn" onclick="window._d.newMatch()" style="padding:10px 18px;font-size:15px;">Start New Match</button>';
+      }
+      h += '</div>';
+    }
+
+    /* Action Bar */
+    var hasBuf = inputBuffer.length > 0;
+    h += '<table class="action-tbl"><tr>';
+    h += '<td class="act-side"><button class="btn-blue" onclick="window._d.undo()">BACK</button></td>';
+    h += '<td class="act-mid"><div class="input-box" onclick="window._d.back()"><div class="input-val ' + (hasBuf ? 'input-filled' : 'input-empty') + '">' + (hasBuf ? esc(inputBuffer) : '0') + '</div></div></td>';
+    h += '<td class="act-side"><button class="btn-blue" onclick="window._d.miss()">MISS</button></td>';
+    h += '</tr></table>';
+
+    /* Compact Keypad + Quick Scores */
+    h += '<table class="kp-tbl">';
+    h += '<tr>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(26)">26</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'1\')">1</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'2\')">2</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'3\')">3</button></td>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(57)">57</button></td>';
+    h += '</tr><tr>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(29)">29</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'4\')">4</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'5\')">5</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'6\')">6</button></td>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(60)">60</button></td>';
+    h += '</tr><tr>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(41)">41</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'7\')">7</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'8\')">8</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'9\')">9</button></td>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(95)">95</button></td>';
+    h += '</tr><tr>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(45)">45</button></td>';
+    h += '<td class="kp-num"><button class="btn-dark" onclick="window._d.clr()">&times;</button></td>';
+    h += '<td class="kp-num"><button class="btn-num" onclick="window._d.num(\'0\')">0</button></td>';
+    h += '<td class="kp-num">' + (hasBuf
+      ? '<button class="btn-green" onclick="window._d.ent()">ENT</button>'
+      : '<button class="btn-bust" onclick="window._d.bust()">BUST</button>') + '</td>';
+    h += '<td class="kp-quick"><button class="btn-quick" onclick="window._d.quick(100)">100</button></td>';
+    h += '</tr></table>';
+
+    /* Player Check-In Modal */
+    if (checkInOpen) {
+      h += '<div class="modal-bg"><div class="modal-box">';
+      h += '<div class="modal-hdr">Player Check-In (' + ((p1Ready ? 1 : 0) + (p2Ready ? 1 : 0)) + '/2)</div>';
+      h += '<div class="modal-body">';
+      h += '<p style="font-size:15px;font-weight:bold;margin:0 0 12px 0;">Both players tap your name to start Bull-Off</p>';
+      h += '<table><tr>';
+      h += '<td style="width:50%;padding-right:6px;"><div class="player-card' + (p1Ready ? ' player-card-ready' : '') + '" onclick="window._d.ready(1)">';
+      h += '<div class="pc-lbl">Player 1</div>';
+      h += '<div class="pc-name">' + esc(gameState.p1Name) + '</div>';
+      h += '<div class="pc-btn' + (p1Ready ? ' pc-btn-ready' : '') + '">' + (p1Ready ? '&#10003; Ready' : 'Tap Name') + '</div>';
+      h += '</div></td>';
+      h += '<td style="width:50%;padding-left:6px;"><div class="player-card' + (p2Ready ? ' player-card-ready' : '') + '" onclick="window._d.ready(2)">';
+      h += '<div class="pc-lbl">Player 2</div>';
+      h += '<div class="pc-name">' + esc(gameState.p2Name) + '</div>';
+      h += '<div class="pc-btn' + (p2Ready ? ' pc-btn-ready' : '') + '">' + (p2Ready ? '&#10003; Ready' : 'Tap Name') + '</div>';
+      h += '</div></td>';
+      h += '</tr></table>';
+      h += '<div style="margin-top:12px;"><button class="sm-btn sm-btn-gray" style="width:100%;padding:10px;" onclick="window._d.skipCheckIn()">Skip to Bull-Off</button></div>';
+      h += '</div></div></div>';
+    }
+
+    /* Bull-Off Modal */
+    if (bullOffOpen) {
+      h += '<div class="modal-bg"><div class="modal-box">';
+      h += '<div class="modal-hdr">Bull-Off</div>';
+      h += '<div class="modal-body">';
+      h += '<p style="font-size:15px;font-weight:bold;margin:0 0 12px 0;">Who threw closest to the bull?</p>';
+      h += '<table><tr>';
+      h += '<td style="width:50%;padding-right:6px;"><div class="player-card' + (gameState.startingPlayer === 1 ? ' player-card-active' : '') + '" onclick="window._d.bullWinner(1)">';
+      h += '<div class="pc-lbl">Player 1</div>';
+      h += '<div class="pc-name">' + esc(gameState.p1Name) + '</div>';
+      h += '<div class="pc-btn">Won Bull</div>';
+      h += '</div></td>';
+      h += '<td style="width:50%;padding-left:6px;"><div class="player-card' + (gameState.startingPlayer === 2 ? ' player-card-active' : '') + '" onclick="window._d.bullWinner(2)">';
+      h += '<div class="pc-lbl">Player 2</div>';
+      h += '<div class="pc-name">' + esc(gameState.p2Name) + '</div>';
+      h += '<div class="pc-btn">Won Bull</div>';
+      h += '</div></td>';
+      h += '</tr></table>';
+      h += '<table style="margin-top:12px;"><tr>';
+      h += '<td style="width:50%;padding-right:4px;"><button class="sm-btn sm-btn-gray" style="width:100%;padding:10px;" onclick="window._d.bullRandom()">Random Pick</button></td>';
+      h += '<td style="width:50%;padding-left:4px;"><button class="sm-btn sm-btn-gray" style="width:100%;padding:10px;" onclick="window._d.skipBull()">Skip</button></td>';
+      h += '</tr></table>';
+      h += '</div></div></div>';
+    }
+
+    /* Load Match Modal */
+    if (loadModalOpen) {
+      h += '<div class="modal-bg"><div class="modal-box">';
+      h += '<div class="modal-hdr">Load Match</div>';
+      h += '<div class="modal-body">';
+      var found = 0;
+      var i2, g2, m2;
+      for (i2 = 0; i2 < matchQueue.length; i2++) {
+        m2 = matchQueue[i2];
+        if (m2 && m2.p1 && m2.p2 && matchesBoard(m2.board, boardCode)) {
+          found++;
+          h += '<div class="list-item"><table><tr><td><b>' + esc(m2.p1) + ' vs ' + esc(m2.p2) + '</b><br><span style="font-size:11px;color:#34d399;">Queue #' + (i2 + 1) + (m2.board ? ' &bull; ' + esc(m2.board) : '') + '</span></td><td style="width:76px;text-align:right;"><button class="sm-btn sm-btn-green" onclick="window._d.loadQ(' + i2 + ')">Load</button></td></tr></table></div>';
+        }
+      }
+      for (var gi = 0; gi < groups.length; gi++) {
+        g2 = groups[gi];
+        if (!g2 || !g2.matches) continue;
+        for (var mi = 0; mi < g2.matches.length; mi++) {
+          m2 = g2.matches[mi];
+          if (isGroupMatchReady(gi, mi, m2) && matchesBoard(m2.board, boardCode)) {
+            found++;
+            h += '<div class="list-item"><table><tr><td><b>' + esc(m2.p1Name) + ' vs ' + esc(m2.p2Name) + '</b><br><span style="font-size:11px;color:#34d399;">' + esc(g2.name) + (m2.board ? ' &bull; ' + esc(m2.board) : '') + '</span></td><td style="width:76px;text-align:right;"><button class="sm-btn sm-btn-green" onclick="window._d.loadG(' + gi + ',' + mi + ')">Load</button></td></tr></table></div>';
+          }
+        }
+      }
+      for (i2 = 0; i2 < tournament.length; i2++) {
+        m2 = tournament[i2];
+        if (isBracketMatchReady(m2) && matchesBoard(m2.board, boardCode)) {
+          found++;
+          h += '<div class="list-item"><table><tr><td><b>' + esc(m2.p1) + ' vs ' + esc(m2.p2) + '</b><br><span style="font-size:11px;color:#60a5fa;">' + esc(m2.round) + (m2.board ? ' &bull; ' + esc(m2.board) : '') + '</span></td><td style="width:76px;text-align:right;"><button class="sm-btn sm-btn-green" onclick="window._d.loadB(' + m2.id + ')">Load</button></td></tr></table></div>';
+        }
+      }
+      if (found === 0) {
+        h += '<div style="color:#a3a3a3;padding:18px 8px;font-size:13px;">No queued matches loaded on this device yet.<br>Tap the gear icon (&#9881;) to edit player names and play standalone offline.</div>';
+      }
+      h += '<div style="margin-top:10px;"><button class="sm-btn sm-btn-gray" style="width:100%;padding:10px;" onclick="window._d.toggleLoad(false)">Close</button></div>';
+      h += '</div></div></div>';
+    }
+
+    root.innerHTML = h;
+  }
+
+  loadLocal();
+  render();
+})();
+</script>
+</body>
+</html>
