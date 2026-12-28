@@ -274,6 +274,7 @@
             bracketActiveTab: 'groups', // 'groups', 'bracket', 'boards', 'settings'
             groupStageEnabled: true,
             tournamentFormat: 'group_stage',
+            losersBracketEnabled: false,
             boardCount: 0,
             boardPrefix: 'B',
             autoAssignBoards: true,
@@ -335,6 +336,7 @@
         let tournamentDraft = {
             name: 'Darts Championship',
             format: 'groups_knockout', // 'groups_knockout' | 'knockout' | 'groups_only'
+            losersBracket: false,
             groupCount: 2,
             unseededDraw: 'random', // 'random' | 'order'
             showBulkInput: false,
@@ -369,8 +371,10 @@
         let popupWindow = null;
         let bracketPopupWindow = null;
         let activeBracketMatchId = null;
+        let activeLosersMatchId = null;
         let activeGroupMatchRef = null; // { groupIndex: number, matchIndex: number }
         let tournamentSize = 8;
+        let losersTournament = [];
         let qrCodeInstance = null;
         let remoteLoadModalOpen = false;
         let remoteSettingsOpen = false;
@@ -1253,6 +1257,17 @@
             return allMatches;
         }
 
+        function generateLosersBracket(numPlayers) {
+            const losersSize = Math.max(2, Math.floor(numPlayers / 2));
+            const matches = generateTournament(losersSize);
+            matches.forEach(m => {
+                m.round = `Losers ${m.round}`;
+                m.roundTitle = `Losers ${m.roundTitle}`;
+                m.isLosers = true;
+            });
+            return matches;
+        }
+
         let tournament = generateTournament(tournamentSize);
 
         function changeTournamentSize(newSize) {
@@ -1556,6 +1571,7 @@
             const format = tournamentDraft.format || 'groups_knockout';
 
             activeBracketMatchId = null;
+            activeLosersMatchId = null;
             activeGroupMatchRef = null;
 
             const customName = (tournamentDraft.name || '').trim();
@@ -1563,6 +1579,7 @@
                 config.footerText = customName;
             }
             config.tournamentFormat = format;
+            config.losersBracketEnabled = (format !== 'groups_only') && !!tournamentDraft.losersBracket;
 
             const draftBoardsInput = document.getElementById('tourney-draft-boards');
             if (draftBoardsInput) {
@@ -1574,6 +1591,7 @@
             if (format === 'knockout') {
                 groups = [];
                 applySeededPlayersToKnockout(cleanPlayers, 'snake');
+                losersTournament = config.losersBracketEnabled ? generateLosersBracket(tournamentSize) : [];
                 if (config.autoAssignBoards && (parseInt(config.boardCount) || 0) > 0) {
                     autoAssignBoardsToMatches(false, false);
                 }
@@ -1614,8 +1632,10 @@
                 const targetBracketSize = getNextPowerOf2(advancingCount);
                 tournamentSize = Math.max(4, targetBracketSize);
                 tournament = generateTournament(tournamentSize);
+                losersTournament = config.losersBracketEnabled ? generateLosersBracket(tournamentSize) : [];
             } else {
                 tournament = [];
+                losersTournament = [];
             }
 
             if (config.autoAssignBoards && (parseInt(config.boardCount) || 0) > 0) {
@@ -1633,16 +1653,19 @@
             const data = {
                 tournamentSize,
                 tournament,
+                losersTournament,
                 groups,
                 roundSettings,
                 matchQueue,
                 activeBracketMatchId,
+                activeLosersMatchId,
                 activeGroupMatchRef,
                 config: {
                     matchTitle: config.matchTitle,
                     footerText: config.footerText,
                     bracketActiveTab: config.bracketActiveTab,
                     tournamentFormat: config.tournamentFormat,
+                    losersBracketEnabled: config.losersBracketEnabled,
                     boardCount: config.boardCount,
                     boardPrefix: config.boardPrefix,
                     autoAssignBoards: config.autoAssignBoards
@@ -1672,16 +1695,19 @@
                     const data = JSON.parse(e.target.result);
                     if (data.tournamentSize) tournamentSize = data.tournamentSize;
                     if (data.tournament) tournament = data.tournament;
+                    if (data.losersTournament) losersTournament = data.losersTournament;
                     if (data.groups) groups = data.groups;
                     if (data.roundSettings) roundSettings = data.roundSettings;
                     if (data.matchQueue) matchQueue = data.matchQueue;
                     if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
+                    if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
                     if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
                     if (data.config) {
                         if (data.config.matchTitle) config.matchTitle = data.config.matchTitle;
                         if (data.config.footerText) config.footerText = data.config.footerText;
                         if (data.config.bracketActiveTab) config.bracketActiveTab = data.config.bracketActiveTab;
                         if (data.config.tournamentFormat) config.tournamentFormat = data.config.tournamentFormat;
+                        if (data.config.losersBracketEnabled !== undefined) config.losersBracketEnabled = data.config.losersBracketEnabled;
                         if (data.config.boardCount !== undefined) config.boardCount = data.config.boardCount;
                         if (data.config.boardPrefix !== undefined) config.boardPrefix = data.config.boardPrefix;
                         if (data.config.autoAssignBoards !== undefined) config.autoAssignBoards = data.config.autoAssignBoards;
@@ -2093,8 +2119,10 @@
                             if (data.config) config = data.config;
                             if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
                             if (data.tournament) tournament = data.tournament;
+                            if (data.losersTournament) losersTournament = data.losersTournament;
                             if (data.groups) groups = data.groups;
                             if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
+                            if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
                             if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
                             if (data.tournamentSize) tournamentSize = data.tournamentSize;
                             if (data.roundSettings) roundSettings = data.roundSettings;
@@ -2137,8 +2165,10 @@
                         if (data.config) config = data.config;
                         if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
                         if (data.tournament) tournament = data.tournament;
+                        if (data.losersTournament) losersTournament = data.losersTournament;
                         if (data.groups) groups = data.groups;
                         if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
+                        if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
                         if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
                         if (data.tournamentSize) tournamentSize = data.tournamentSize;
                         if (data.roundSettings) roundSettings = data.roundSettings;
@@ -2156,8 +2186,10 @@
                 config,
                 inputBuffer,
                 tournament,
+                losersTournament,
                 groups,
                 activeBracketMatchId,
+                activeLosersMatchId,
                 activeGroupMatchRef,
                 tournamentSize,
                 roundSettings,
@@ -4860,11 +4892,11 @@
             } else if (format === 'knockout') {
                 const bSize = getNextPowerOf2(totalPlayers);
                 const byes = bSize - totalPlayers;
-                previewText = `Knockout Bracket of ${bSize} players (${byes} ${byes === 1 ? 'BYE' : 'BYEs'} auto-advanced for top seeds).`;
+                previewText = `Knockout Bracket of ${bSize} players (${byes} ${byes === 1 ? 'BYE' : 'BYEs'} auto-advanced for top seeds)${tournamentDraft.losersBracket ? ' + Losers Bracket' : ''}.`;
             } else if (format === 'groups_knockout') {
                 const adv = effectiveGroups === 1 ? Math.min(4, totalPlayers) : effectiveGroups * 2;
                 const bSize = Math.max(4, getNextPowerOf2(adv));
-                previewText = `${effectiveGroups} ${effectiveGroups === 1 ? 'Group' : 'Groups'} (~${Math.ceil(totalPlayers / effectiveGroups)} per group) → Top 2 advance to ${bSize}-player Knockout.`;
+                previewText = `${effectiveGroups} ${effectiveGroups === 1 ? 'Group' : 'Groups'} (~${Math.ceil(totalPlayers / effectiveGroups)} per group) → Top 2 advance to ${bSize}-player Knockout${tournamentDraft.losersBracket ? ' + Losers Bracket' : ''}.`;
             } else {
                 previewText = `${effectiveGroups} ${effectiveGroups === 1 ? 'Group' : 'Groups'} (~${Math.ceil(totalPlayers / effectiveGroups)} per group) Round-Robin only.`;
             }
@@ -4969,11 +5001,21 @@
                             <div class="flex flex-wrap items-center gap-3 bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2">
                                 <label class="text-[10px] font-bold text-slate-400 uppercase">Number of Groups:</label>
                                 <input type="number" min="1" max="${maxGroups}" value="${effectiveGroups}" onchange="${targetWindow}tournamentDraft.groupCount = Math.max(1, Math.min(16, parseInt(this.value) || 2)); ${targetWindow}render();" class="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono font-bold text-emerald-400 text-center outline-none focus:border-emerald-500">
+                                ${format !== 'groups_only' ? `
+                                    <label class="flex items-center gap-2 bg-slate-950 border ${tournamentDraft.losersBracket ? 'border-amber-500/50' : 'border-slate-700'} rounded px-2.5 py-1 cursor-pointer">
+                                        <input type="checkbox" ${tournamentDraft.losersBracket ? 'checked' : ''} onchange="${targetWindow}tournamentDraft.losersBracket = this.checked; ${targetWindow}render();" class="w-3.5 h-3.5 accent-amber-500 cursor-pointer">
+                                        <span class="text-[10px] font-bold uppercase ${tournamentDraft.losersBracket ? 'text-amber-300' : 'text-slate-300'}">Include Losers Bracket</span>
+                                    </label>
+                                ` : ''}
                                 <span class="text-[11px] text-slate-400">${previewText}</span>
                             </div>
                         ` : `
-                            <div class="bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2 text-[11px] text-slate-300">
-                                ${previewText}
+                            <div class="flex flex-wrap items-center gap-3 bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2 text-[11px] text-slate-300">
+                                <label class="flex items-center gap-2 bg-slate-950 border ${tournamentDraft.losersBracket ? 'border-amber-500/50' : 'border-slate-700'} rounded px-2.5 py-1 cursor-pointer">
+                                    <input type="checkbox" ${tournamentDraft.losersBracket ? 'checked' : ''} onchange="${targetWindow}tournamentDraft.losersBracket = this.checked; ${targetWindow}render();" class="w-3.5 h-3.5 accent-amber-500 cursor-pointer">
+                                    <span class="text-[10px] font-bold uppercase ${tournamentDraft.losersBracket ? 'text-amber-300' : 'text-slate-300'}">Include Losers Bracket</span>
+                                </label>
+                                <span>${previewText}</span>
                             </div>
                         `}
                     </div>
@@ -5241,6 +5283,69 @@
             const finalMatch = tournament[tournament.length - 1];
             const championName = finalMatch.winner === 1 ? finalMatch.p1 : (finalMatch.winner === 2 ? finalMatch.p2 : 'TBD');
 
+            let losersSectionHtml = '';
+            if (config.losersBracketEnabled && losersTournament && losersTournament.length > 0) {
+                const lRoundsOrder = [];
+                const lRoundsMap = {};
+                losersTournament.forEach(m => {
+                    if (!lRoundsMap[m.roundTitle]) {
+                        lRoundsMap[m.roundTitle] = [];
+                        lRoundsOrder.push(m.roundTitle);
+                    }
+                    lRoundsMap[m.roundTitle].push(m);
+                });
+
+                const lColumnsHtml = lRoundsOrder.map(roundTitle => {
+                    const matches = lRoundsMap[roundTitle];
+                    const matchesHtml = matches.map(m => `
+                        <div class="bg-slate-900 border border-amber-500/30 rounded-xl overflow-hidden flex flex-col shadow-lg">
+                            <div class="bg-slate-950 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800">
+                                <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider truncate">${m.round}</span>
+                            </div>
+                            <div class="flex flex-col p-2 gap-1.5">
+                                <div class="flex items-center gap-1.5 p-1 rounded-lg border ${m.winner === 1 ? 'bg-yellow-500/20 border-yellow-500/60' : 'bg-slate-950/60 border-slate-800'}">
+                                    <input type="text" placeholder="TBD" value="${m.p1}" onchange="losersTournament[${m.id}].p1=this.value; render(); syncToRemote();" class="flex-1 bg-transparent text-white text-xs font-bold outline-none px-1.5 py-0.5 min-w-0">
+                                    <input type="number" placeholder="0" value="${m.p1Score}" oninput="losersTournament[${m.id}].p1Score=this.value; render(); syncToRemote();" class="w-9 bg-slate-900 border border-slate-700 text-white text-center text-xs font-mono font-bold rounded py-0.5 outline-none focus:border-amber-500">
+                                    <button onclick="const lm=losersTournament[${m.id}]; if(lm && lm.p1){ lm.winner=1; if(lm.nextMatch!==null && losersTournament[lm.nextMatch]) losersTournament[lm.nextMatch][lm.nextSlot]=lm.p1; render(); syncToRemote(); }" class="bg-slate-800 hover:bg-amber-500 hover:text-black text-slate-400 p-1 rounded transition-colors" title="Advance Player 1">
+                                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-1.5 p-1 rounded-lg border ${m.winner === 2 ? 'bg-yellow-500/20 border-yellow-500/60' : 'bg-slate-950/60 border-slate-800'}">
+                                    <input type="text" placeholder="TBD" value="${m.p2}" onchange="losersTournament[${m.id}].p2=this.value; render(); syncToRemote();" class="flex-1 bg-transparent text-white text-xs font-bold outline-none px-1.5 py-0.5 min-w-0">
+                                    <input type="number" placeholder="0" value="${m.p2Score}" oninput="losersTournament[${m.id}].p2Score=this.value; render(); syncToRemote();" class="w-9 bg-slate-900 border border-slate-700 text-white text-center text-xs font-mono font-bold rounded py-0.5 outline-none focus:border-amber-500">
+                                    <button onclick="const lm=losersTournament[${m.id}]; if(lm && lm.p2){ lm.winner=2; if(lm.nextMatch!==null && losersTournament[lm.nextMatch]) losersTournament[lm.nextMatch][lm.nextSlot]=lm.p2; render(); syncToRemote(); }" class="bg-slate-800 hover:bg-amber-500 hover:text-black text-slate-400 p-1 rounded transition-colors" title="Advance Player 2">
+                                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                    return `
+                        <div class="flex flex-col justify-around gap-4 min-w-[270px] flex-1">
+                            <div class="text-center font-black text-amber-400 text-xs uppercase tracking-widest pb-2 border-b border-slate-800">
+                                ${roundTitle}
+                            </div>
+                            <div class="flex flex-col justify-around flex-1 gap-6 py-2">
+                                ${matchesHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                losersSectionHtml = `
+                    <div class="mt-8 pt-6 border-t border-slate-800">
+                        <h3 class="text-xs font-black text-amber-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                            <i data-lucide="shield-alert" class="w-4 h-4"></i> Losers Bracket
+                        </h3>
+                        <div class="w-full overflow-x-auto custom-scrollbar pb-4" style="scrollbar-gutter: stable;">
+                            <div class="flex flex-row gap-8 min-w-max items-stretch py-2 px-1">
+                                ${lColumnsHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
             return `
                 <div class="w-full overflow-x-auto custom-scrollbar pb-4" style="scrollbar-gutter: stable;">
                     <div class="flex flex-row gap-8 min-w-max items-stretch py-2 px-1">
@@ -5260,6 +5365,7 @@
                         </div>
                     </div>
                 </div>
+                ${losersSectionHtml}
             `;
         }
 
