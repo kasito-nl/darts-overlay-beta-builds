@@ -277,6 +277,7 @@
             boardCount: 0,
             boardPrefix: 'B',
             autoAssignBoards: true,
+            scoreboardBoard: localStorage.getItem('dartsScoreboardBoard') || '',
             chromaColor: '#00b140',
             customHostUrl: localStorage.getItem('dartsCustomHost') || "",
             matchTitle: "First to 2 Sets",
@@ -387,6 +388,14 @@
 
         function normalizeBoardCode(code) {
             return (code || '').toString().trim().toUpperCase();
+        }
+
+        function setScoreboardBoard(code) {
+            const normalized = normalizeBoardCode(code);
+            config.scoreboardBoard = normalized;
+            localStorage.setItem('dartsScoreboardBoard', normalized);
+            render();
+            syncToRemote();
         }
 
         function escapeAttr(val) {
@@ -3372,11 +3381,15 @@
             const p2LegsHtml = showLegs ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p2Legs + '</div>' : '';
 
             const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
+            const boardBadge = config.scoreboardBoard ? `<span class="bg-emerald-600 text-white text-xs font-mono font-black px-2 py-0.5 rounded uppercase tracking-widest flex-none shadow-sm">${escapeAttr(config.scoreboardBoard)}</span>` : '';
 
             return `
                 <div class="w-full rounded-xl overflow-hidden select-none font-sans relative transition-all shadow-2xl border border-slate-700/50">
                     <div class="tv-style-header grid ${gridCols} items-center py-2 font-bold shadow-md relative z-10 text-lg uppercase tracking-wider" style="${headerStyle}">
-                        <div class="pl-5 truncate" contenteditable="true" onblur="${targetWindow}updateConfig('matchTitle', this.innerText.trim())">${config.matchTitle}</div>
+                        <div class="pl-5 pr-2 flex items-center gap-2.5 min-w-0">
+                            ${boardBadge}
+                            <div class="truncate" contenteditable="true" onblur="${targetWindow}updateConfig('matchTitle', this.innerText.trim())">${config.matchTitle}</div>
+                        </div>
                         ${showSetsHeader}
                         ${showLegsHeader}
                         <div></div>
@@ -3506,6 +3519,12 @@
                             <button onclick="joinRoom(document.getElementById('banner-room-input').value)" class="bg-emerald-600 hover:bg-emerald-500 text-white p-1 rounded-md text-[10px] font-bold transition-colors flex items-center justify-center flex-none" title="Set Room Code">
                                 <i data-lucide="check" class="w-3 h-3"></i>
                             </button>
+                        </div>
+
+                        <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl flex items-center gap-2" title="Configure which board the scoreboard shows">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase flex-none">Board:</span>
+                            <input type="text" id="banner-board-input" list="scoreboard-board-options" placeholder="ALL" value="${escapeAttr(config.scoreboardBoard || '')}" oninput="setScoreboardBoard(this.value)" onfocus="this.select()" class="bg-transparent text-xs font-mono font-extrabold text-emerald-400 outline-none w-16 uppercase border-b border-transparent focus:border-emerald-500/50 transition-colors placeholder:text-slate-600">
+                            ${config.scoreboardBoard ? `<button onclick="setScoreboardBoard('')" class="text-slate-400 hover:text-white p-0.5 rounded transition-colors flex items-center justify-center flex-none" title="Clear board"><i data-lucide="x" class="w-3 h-3"></i></button>` : ''}
                         </div>
                         
                         <button onclick="toggleRemoteModal(true)" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors shadow-lg shadow-indigo-950/50">
@@ -4426,22 +4445,31 @@
                     </div>
                 `;
             } else if (config.activeQuickTab === 'info') {
+                const configuredBoards = getAllConfiguredBoards();
+                const boardDatalist = `<datalist id="scoreboard-board-options">${configuredBoards.map(b => `<option value="${escapeAttr(b)}"></option>`).join('')}</datalist>`;
                 tabContent = `
-                    <div class="flex flex-col gap-2.5 py-1">
+                    <div class="flex flex-col gap-2 py-0.5">
+                        ${boardDatalist}
                         <div>
                             <label class="block text-slate-300 font-bold uppercase text-xs mb-1 flex items-center justify-between">
                                 <span>Tournament Name</span>
                                 <span class="text-[10px] text-slate-400 font-normal">Scoreboard Footer</span>
                             </label>
-                            <input type="text" id="info-tournament-name" value="${config.footerText}" oninput="updateConfig('footerText', this.value)" placeholder="e.g. World Darts Championship" class="w-full ${inputBg} rounded p-2 text-white text-xs sm:text-sm font-semibold outline-none focus:border-emerald-500 border shadow-inner">
+                            <input type="text" id="info-tournament-name" value="${config.footerText}" oninput="updateConfig('footerText', this.value)" placeholder="e.g. World Darts Championship" class="w-full ${inputBg} rounded p-1.5 text-white text-xs sm:text-sm font-semibold outline-none focus:border-emerald-500 border shadow-inner">
                         </div>
 
-                        <div>
-                            <label class="block text-slate-300 font-bold uppercase text-xs mb-1 flex items-center justify-between">
-                                <span>Win Condition / Match Title</span>
-                                <span class="text-[10px] text-slate-400 font-normal">Scoreboard Header</span>
-                            </label>
-                            <input type="text" id="info-match-title" value="${config.matchTitle}" oninput="updateConfig('matchTitle', this.value)" placeholder="e.g. First to 3 Sets" class="w-full ${inputBg} rounded p-2 text-white text-xs sm:text-sm font-semibold outline-none focus:border-emerald-500 border shadow-inner">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="col-span-2">
+                                <label class="block text-slate-300 font-bold uppercase text-xs mb-1 flex items-center justify-between">
+                                    <span>Match Title</span>
+                                    <span class="text-[10px] text-slate-400 font-normal">Header</span>
+                                </label>
+                                <input type="text" id="info-match-title" value="${config.matchTitle}" oninput="updateConfig('matchTitle', this.value)" placeholder="e.g. First to 3 Sets" class="w-full ${inputBg} rounded p-1.5 text-white text-xs sm:text-sm font-semibold outline-none focus:border-emerald-500 border shadow-inner">
+                            </div>
+                            <div>
+                                <label class="block text-slate-300 font-bold uppercase text-xs mb-1">Board</label>
+                                <input type="text" id="info-scoreboard-board" list="scoreboard-board-options" value="${escapeAttr(config.scoreboardBoard || '')}" oninput="setScoreboardBoard(this.value)" placeholder="ALL" class="w-full ${inputBg} rounded p-1.5 text-emerald-400 font-mono uppercase text-xs sm:text-sm font-bold outline-none focus:border-emerald-500 border shadow-inner placeholder:text-slate-600">
+                            </div>
                         </div>
 
                         <div class="bg-slate-950/60 border border-slate-800 p-2 rounded-lg text-[11px] text-slate-400 leading-tight flex items-start gap-2 mt-0.5">
@@ -4530,725 +4558,750 @@
                         </div>
                     </div>
                 `;
-            } else {
-                const queueList = matchQueue.length === 0 
-                    ? '<div class="text-slate-500 text-[10px] text-center py-6 font-bold uppercase tracking-widest">Queue Empty</div>' 
-                    : matchQueue.map((m, i) => `
-                        <div class="bg-slate-800/80 p-2 rounded flex justify-between items-center border border-slate-700/50 shadow-sm gap-1">
-                            <div class="text-xs text-slate-200 truncate max-w-[125px] leading-tight font-bold">
-                                <span class="text-slate-400 font-normal text-[10px] uppercase">P1:</span> ${m.p1}<br>
-                                <span class="text-slate-400 font-normal text-[10px] uppercase">P2:</span> ${m.p2}
-                            </div>
-                            <div class="flex items-center gap-1">
-                                <input type="text" id="queue-item-board-${i}" placeholder="Brd" value="${escapeAttr(m.board || '')}" oninput="updateQueueItemBoard(${i}, this.value)" class="w-11 bg-slate-950 border border-slate-700 rounded px-1 py-1 text-[10px] font-mono font-bold text-emerald-400 uppercase text-center outline-none focus:border-emerald-500 placeholder:text-slate-600" title="Board Code">
-                                <button onclick="loadFromQueue(${i})" class="bg-emerald-600/80 hover:bg-emerald-500 text-white px-2 py-1.5 rounded transition-colors text-[10px] font-bold uppercase flex items-center gap-1 shadow-md shadow-black/20" title="Load Match">
-                                    <i data-lucide="play" class="w-3 h-3"></i> Load
-                                </button>
-                                <button onclick="removeFromQueue(${i})" class="bg-red-900/60 hover:bg-red-700 text-white p-1.5 rounded transition-colors flex items-center justify-center shadow-md shadow-black/20" title="Remove">
-                                    <i data-lucide="trash-2" class="w-3 h-3"></i>
-                                </button>
-                            </div>
+            } else if (config.activeQuickTab === 'queue') {
+                const queueList = matchQueue.map((m, idx) => `
+                    <div class="flex justify-between items-center bg-slate-950 p-1.5 rounded border border-slate-800 text-xs gap-1.5">
+                        <div class="truncate text-slate-300 font-medium flex-1 min-w-0">${idx+1}. <span class="text-white">${m.p1}</span> <span class="text-slate-500">vs</span> <span class="text-white">${m.p2}</span></div>
+                        <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="updateQueueItemBoard(${idx}, this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-emerald-400 text-center uppercase outline-none focus:border-emerald-500 flex-none" title="Board Code">
+                        <div class="flex gap-1 flex-none">
+                            <button onclick="loadFromQueue(${idx})" class="text-emerald-400 hover:bg-emerald-900/30 p-1 rounded transition-colors" title="Load Match"><i data-lucide="play" class="w-3 h-3"></i></button>
+                            <button onclick="removeFromQueue(${idx})" class="text-red-400 hover:bg-red-900/30 p-1 rounded transition-colors" title="Remove"><i data-lucide="trash" class="w-3 h-3"></i></button>
                         </div>
-                    `).join('');
+                    </div>
+                `).join('');
+
+                const emptyMsg = matchQueue.length === 0 ? '<div class="text-[10px] text-slate-500 text-center py-4 italic">No matches in queue</div>' : '';
 
                 tabContent = `
-                    <div class="flex flex-col h-full py-1">
+                    <div class="flex flex-col h-full">
                         <div class="flex gap-1 mb-2">
-                            <input type="text" id="queue-p1" placeholder="P1 Name" value="${escapeAttr(queueInputs.p1)}" oninput="queueInputs.p1 = this.value" onkeydown="if(event.key==='Enter') addMatchToQueue()" class="flex-1 min-w-0 ${inputBg} rounded p-1.5 text-white text-xs outline-none focus:border-emerald-500 border shadow-inner">
-                            <input type="text" id="queue-p2" placeholder="P2 Name" value="${escapeAttr(queueInputs.p2)}" oninput="queueInputs.p2 = this.value" onkeydown="if(event.key==='Enter') addMatchToQueue()" class="flex-1 min-w-0 ${inputBg} rounded p-1.5 text-white text-xs outline-none focus:border-emerald-500 border shadow-inner">
-                            <input type="text" id="queue-board" placeholder="Brd" value="${escapeAttr(queueInputs.board)}" oninput="queueInputs.board = this.value" onkeydown="if(event.key==='Enter') addMatchToQueue()" class="w-12 ${inputBg} rounded p-1.5 text-emerald-400 font-mono uppercase text-center text-xs outline-none focus:border-emerald-500 border shadow-inner placeholder:text-slate-600" title="Board Code (optional)">
-                            <button onclick="addMatchToQueue()" class="bg-emerald-600 hover:bg-emerald-500 text-white rounded px-3 font-bold transition-colors flex items-center justify-center shadow-lg shadow-emerald-900/20 flex-none">
-                                <i data-lucide="plus" class="w-4 h-4"></i>
-                            </button>
+                            <input type="text" id="queue-p1" placeholder="P1" value="${escapeAttr(queueInputs.p1)}" oninput="queueInputs.p1 = this.value" onkeydown="if(event.key==='Enter') addMatchToQueue()" class="flex-1 min-w-0 ${inputBg} rounded p-1 text-white text-xs outline-none focus:border-emerald-500 border">
+                            <input type="text" id="queue-p2" placeholder="P2" value="${escapeAttr(queueInputs.p2)}" oninput="queueInputs.p2 = this.value" onkeydown="if(event.key==='Enter') addMatchToQueue()" class="flex-1 min-w-0 ${inputBg} rounded p-1 text-white text-xs outline-none focus:border-emerald-500 border">
+                            <input type="text" id="queue-board" placeholder="Brd" value="${escapeAttr(queueInputs.board)}" oninput="queueInputs.board = this.value" onkeydown="if(event.key==='Enter') addMatchToQueue()" class="w-12 ${inputBg} rounded p-1 text-emerald-400 font-mono uppercase text-center text-xs outline-none focus:border-emerald-500 border" title="Optional Board Code (e.g. B1)">
+                            <button onclick="addMatchToQueue()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 rounded flex items-center justify-center flex-none"><i data-lucide="plus" class="w-3 h-3"></i></button>
                         </div>
-                        <div class="flex-1 overflow-y-auto no-scrollbar bg-slate-900/40 rounded border border-white/5 p-1 flex flex-col gap-1 min-h-[120px]">
+                        <div class="flex-1 overflow-y-auto no-scrollbar space-y-1">
+                            ${emptyMsg}
                             ${queueList}
                         </div>
                     </div>
                 `;
             }
-            
+
             return `
-                <div class="flex flex-col md:flex-row gap-4 items-end md:items-stretch h-auto md:h-80">
-                    <div class="w-full md:w-1/4 rounded-xl p-4 flex flex-col justify-between border ${bgClass}">
-                        <div class="text-slate-300 text-sm md:text-base uppercase tracking-widest font-bold mb-2">Throw</div>
-                        <div class="text-5xl md:text-6xl font-mono font-bold text-right tracking-widest border-b-2 border-slate-700 pb-2 ${bufferDisplayClass}">
-                            ${bufferText}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch w-full">
+                    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl overflow-hidden flex flex-col justify-between shadow-2xl">
+                        <div class="flex border-b border-slate-700 bg-slate-950/60">
+                            <button onclick="setQuickTab('match')" class="flex-1 py-2.5 text-xs font-bold uppercase transition-colors ${matchTabClass}">Match</button>
+                            <button onclick="setQuickTab('info')" class="flex-1 py-2.5 text-xs font-bold uppercase transition-colors ${infoTabClass}">Info</button>
+                            <button onclick="setQuickTab('style')" class="flex-1 py-2.5 text-xs font-bold uppercase transition-colors ${styleTabClass}">Style</button>
+                            <button onclick="setQuickTab('queue')" class="flex-1 py-2.5 text-xs font-bold uppercase transition-colors ${queueTabClass}">Queue</button>
                         </div>
-                        <div class="flex gap-2 mt-4">
-                            <button onclick="handleUndo()" ${undoDisabled} class="flex-1 flex items-center justify-center gap-2 ${btnBg} disabled:opacity-50 rounded-lg py-3 transition-colors text-slate-200 font-bold">
-                                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
-                            </button>
-                            <button onclick="clearInput()" ${clearDisabled} class="flex-1 flex items-center justify-center gap-2 ${btnBg} disabled:opacity-50 rounded-lg py-3 transition-colors text-red-300 font-bold">
-                                <i data-lucide="eraser" class="w-5 h-5"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="w-full md:w-1/3 rounded-xl p-2 md:p-3 grid grid-cols-3 gap-2 border shadow-xl ${bgClass}">
-                        ${numButtons}
-                        <button onclick="handleNumClick('0')" class="${btnBg} text-white text-2xl md:text-3xl font-bold rounded-lg shadow-lg shadow-black/20">0</button>
-                        <button onclick="handleBackspace()" class="${btnBg} text-amber-500 rounded-lg flex items-center justify-center shadow-lg shadow-black/20"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
-                        <button onclick="handleEnter()" class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-400 text-white text-xl md:text-2xl font-bold rounded-lg flex items-center justify-center shadow-lg shadow-emerald-900/20 col-span-1">ENT</button>
-                    </div>
-
-                    <div class="w-full md:flex-1 rounded-xl flex flex-col justify-between border ${bgClass} overflow-hidden relative">
-                        <div class="flex items-center border-b border-slate-700/50 text-[10px] sm:text-[11px] md:text-xs font-bold uppercase tracking-wider bg-slate-900">
-                            <button onclick="setQuickTab('match')" class="flex-1 py-3 text-center transition-colors ${matchTabClass}">Match</button>
-                            <button onclick="setQuickTab('info')" class="flex-1 py-3 text-center transition-colors ${infoTabClass}">Info</button>
-                            <button onclick="setQuickTab('style')" class="flex-1 py-3 text-center transition-colors ${styleTabClass}">Style</button>
-                            <button onclick="setQuickTab('queue')" class="flex-1 py-3 text-center transition-colors ${queueTabClass}">Queue</button>
-                        </div>
-
-                        <div class="p-2 flex-1 flex flex-col gap-1 text-xs md:text-sm overflow-hidden">
+                        <div class="p-4 flex-1 flex flex-col justify-center">
                             ${tabContent}
                         </div>
-
-                        <div class="p-2 pt-0 border-t border-slate-800/50 mt-auto">
-                            <button onclick="resetMatch()" class="w-full bg-red-900/30 hover:bg-red-900/50 text-white border border-red-900/50 rounded py-2.5 font-bold transition-colors flex items-center justify-center gap-2 text-xs uppercase tracking-wider">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reset Match
+                        <div class="p-3 border-t border-slate-700/60 bg-slate-950/40">
+                            <button onclick="resetMatch()" class="w-full py-2.5 bg-red-900/40 hover:bg-red-900/60 text-red-300 text-xs font-bold uppercase rounded-xl border border-red-900/50 transition-colors flex items-center justify-center gap-2 shadow-lg">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Current Match
                             </button>
                         </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl p-4 shadow-2xl flex flex-col justify-between gap-2.5">
+                        <div class="bg-black/40 border border-slate-700/80 rounded-xl px-4 py-2 flex items-center justify-between shadow-inner">
+                            <span class="text-slate-400 text-xs font-bold uppercase tracking-widest">Input Score</span>
+                            <span class="text-4xl font-mono font-black tracking-wider ${bufferDisplayClass}">${bufferText}</span>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            ${numButtons}
+                            <button onclick="clearInput()" ${clearDisabled} class="bg-amber-900/30 hover:bg-amber-900/50 text-amber-300 border border-amber-800/50 text-xs md:text-sm font-bold rounded-xl py-2.5 disabled:opacity-30 transition-colors uppercase">Clear</button>
+                            <button onclick="handleNumClick('0')" class="${btnBg} text-white text-2xl font-bold rounded-xl shadow-lg py-2.5">0</button>
+                            <button onclick="handleUndo()" ${undoDisabled} class="bg-indigo-900/30 hover:bg-indigo-900/50 text-indigo-300 border border-indigo-800/50 flex items-center justify-center rounded-xl py-2.5 disabled:opacity-30 transition-colors" title="Undo"><i data-lucide="rotate-ccw" class="w-5 h-5"></i></button>
+                        </div>
+
+                        <button onclick="handleEnter()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white text-base md:text-lg font-black uppercase rounded-xl py-3 shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                            Submit Score <i data-lucide="corner-down-left" class="w-5 h-5"></i>
+                        </button>
                     </div>
                 </div>
             `;
         }
 
-        function getVisualBracketHTML(isPoppedOut = false) {
-            const matches = tournament;
-            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
+        function getBoardsConfigHTML(isPopout = false) {
+            const targetWindow = isPopout ? 'window.opener.' : '';
+            const boardSet = new Set();
+            const prefix = normalizeBoardCode(config.boardPrefix !== undefined ? config.boardPrefix : 'B');
+            const presetCount = Math.max(0, Math.min(64, parseInt(config.boardCount) || 0));
+            const presetBoards = getPresetBoardCodes();
 
-            if (!matches || matches.length === 0) {
-                return `
-                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-8 text-center flex flex-col items-center gap-3">
-                        <p class="text-xs text-slate-300 font-bold uppercase tracking-wider">No Knockout Tree Configured</p>
-                        <p class="text-[11px] text-slate-400 max-w-md">This tournament is set to Group Stage Only. Use <span class="text-emerald-400 font-bold">Advance Top 2 To Tree</span> from Group Stage or create a Knockout bracket in <span class="text-emerald-400 font-bold">Create &amp; Seed</span>.</p>
-                        <button onclick="${targetWindow}setBracketTab('create')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider">Open Create &amp; Seed</button>
-                    </div>
-                `;
-            }
-
-            const rounds = Array.from(new Set(matches.map(m => m.roundTitle)));
-
-            const renderMatchBox = (m) => {
-                const isActive = activeBracketMatchId === m.id;
-                const activeBorder = isActive ? 'border-emerald-500 shadow-emerald-950/80 ring-2 ring-emerald-500/50' : 'border-slate-700/80';
-                const liveBadge = isActive ? `<span class="bg-emerald-500 text-black text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse">Live</span>` : '';
-
-                const advanceP1 = m.nextMatch !== null ? `<button onclick="${targetWindow}advanceTournament(${m.id}, 'p1')" title="Advance Player 1" class="bg-slate-800 hover:bg-emerald-600 px-2 text-slate-300 hover:text-white transition-colors flex items-center justify-center border-l border-slate-700 text-xs font-bold"><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></button>` : '';
-                const advanceP2 = m.nextMatch !== null ? `<button onclick="${targetWindow}advanceTournament(${m.id}, 'p2')" title="Advance Player 2" class="bg-slate-800 hover:bg-emerald-600 px-2 text-slate-300 hover:text-white transition-colors flex items-center justify-center border-l border-slate-700 text-xs font-bold"><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></button>` : '';
-
-                const p1WinnerBadge = m.winner === 1 ? `<span class="bg-yellow-400 text-black text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider mr-1 shadow-sm">Winner</span>` : '';
-                const p2WinnerBadge = m.winner === 2 ? `<span class="bg-yellow-400 text-black text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wider mr-1 shadow-sm">Winner</span>` : '';
-
-                return `
-                    <div class="bg-slate-950 border ${activeBorder} rounded-xl overflow-hidden shadow-xl flex flex-col w-full my-1 transition-all">
-                        <div class="bg-slate-900 px-2.5 py-1 flex justify-between items-center gap-1 border-b border-slate-800">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                                <span class="text-[10px] text-emerald-400 font-black uppercase tracking-wider truncate">${m.round}</span>
-                                ${liveBadge}
-                            </div>
-                            <div class="flex items-center gap-1 flex-none">
-                                <input type="text" id="t-board-${m.id}" class="w-10 bg-slate-950 border border-slate-700/80 rounded px-1 py-0.5 text-[10px] font-mono font-bold text-emerald-400 uppercase text-center outline-none focus:border-emerald-500 placeholder:text-slate-600" placeholder="Brd" title="Board Code (e.g. B1)" value="${escapeAttr(m.board || '')}" oninput="${targetWindow}updateTournamentBoard(${m.id}, this.value)">
-                                <button onclick="${targetWindow}loadTournamentMatch(${m.id})" class="text-[10px] bg-emerald-600 hover:bg-emerald-500 px-2 py-0.5 rounded text-white font-bold transition-colors flex items-center gap-1 shadow-md shadow-emerald-900/30 flex-none">
-                                    <i data-lucide="play" class="w-2.5 h-2.5"></i> Load
-                                </button>
-                            </div>
-                        </div>
-                        <div class="flex flex-col divide-y divide-slate-800/80">
-                            <div class="flex items-center bg-slate-950/60">
-                                <input type="text" id="t-p1-${m.id}" class="w-full bg-transparent text-[11px] text-white px-2.5 py-1 outline-none placeholder:text-slate-600 font-medium" placeholder="Player 1" value="${m.p1}" oninput="${targetWindow}updateTournament(${m.id}, 'p1', this.value)">
-                                ${p1WinnerBadge}
-                                <input type="text" id="t-p1s-${m.id}" class="w-8 bg-slate-900/80 text-emerald-400 text-center font-mono font-bold text-[11px] py-1 border-l border-slate-800 outline-none" placeholder="0" value="${m.p1Score !== undefined ? m.p1Score : ''}" oninput="${targetWindow}updateTournamentScore(${m.id}, 'p1Score', this.value)">
-                                ${advanceP1}
-                            </div>
-                            <div class="flex items-center bg-slate-950/60">
-                                <input type="text" id="t-p2-${m.id}" class="w-full bg-transparent text-[11px] text-white px-2.5 py-1 outline-none placeholder:text-slate-600 font-medium" placeholder="Player 2" value="${m.p2}" oninput="${targetWindow}updateTournament(${m.id}, 'p2', this.value)">
-                                ${p2WinnerBadge}
-                                <input type="text" id="t-p2s-${m.id}" class="w-8 bg-slate-900/80 text-emerald-400 text-center font-mono font-bold text-[11px] py-1 border-l border-slate-800 outline-none" placeholder="0" value="${m.p2Score !== undefined ? m.p2Score : ''}" oninput="${targetWindow}updateTournamentScore(${m.id}, 'p2Score', this.value)">
-                                ${advanceP2}
-                            </div>
-                        </div>
-                    </div>
-                `;
+            const boardMap = new Map();
+            const ensureBoard = (b) => {
+                const norm = normalizeBoardCode(b) || 'UNASSIGNED';
+                if (!boardMap.has(norm)) {
+                    boardMap.set(norm, { code: norm, queue: [], groupMatches: [], bracketMatches: [] });
+                }
+                return boardMap.get(norm);
             };
 
-            let minGridWidth = 700;
-            let colGap = "gap-4";
-            if (tournamentSize === 16) {
-                minGridWidth = 950;
-                colGap = "gap-5";
-            } else if (tournamentSize === 32) {
-                minGridWidth = 1200;
-                colGap = "gap-6";
-            } else if (tournamentSize === 64) {
-                minGridWidth = 1500;
-                colGap = "gap-6";
-            }
+            presetBoards.forEach(b => {
+                boardSet.add(b);
+                ensureBoard(b);
+            });
 
-            const columnsHtml = rounds.map(rTitle => {
-                const roundMatchList = matches.filter(m => m.roundTitle === rTitle);
-                const boxesHtml = roundMatchList.map(m => renderMatchBox(m)).join('');
+            matchQueue.forEach((m, idx) => {
+                const b = normalizeBoardCode(m.board);
+                if (b) boardSet.add(b);
+                ensureBoard(b).queue.push({ m, idx });
+            });
+
+            groups.forEach((g, gIdx) => {
+                if (g.defaultBoard) {
+                    const db = normalizeBoardCode(g.defaultBoard);
+                    if (db) {
+                        boardSet.add(db);
+                        ensureBoard(db);
+                    }
+                }
+                if (g.matches) {
+                    g.matches.forEach((m, mIdx) => {
+                        const b = normalizeBoardCode(m.board);
+                        if (b) boardSet.add(b);
+                        ensureBoard(b).groupMatches.push({ g, gIdx, m, mIdx });
+                    });
+                }
+            });
+
+            tournament.forEach(m => {
+                const b = normalizeBoardCode(m.board);
+                if (b) boardSet.add(b);
+                ensureBoard(b).bracketMatches.push(m);
+            });
+
+            const sortedCodes = Array.from(boardMap.keys()).sort((a, b) => {
+                if (a === 'UNASSIGNED') return 1;
+                if (b === 'UNASSIGNED') return -1;
+                return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+            });
+
+            const activeBoardsCount = boardSet.size;
+            const totalAssignedMatches = sortedCodes
+                .filter(k => k !== 'UNASSIGNED')
+                .reduce((acc, k) => {
+                    const entry = boardMap.get(k);
+                    return acc + entry.queue.length + entry.groupMatches.length + entry.bracketMatches.length;
+                }, 0);
+
+            const boardCardsHtml = sortedCodes.length === 0 ? `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-8 text-center text-slate-400 text-sm">
+                    No matches or boards configured yet. Set a <b>Board Count</b> above or add a match with a Board Code.
+                </div>
+            ` : sortedCodes.map(code => {
+                const entry = boardMap.get(code);
+                const isUnassigned = code === 'UNASSIGNED';
+                const total = entry.queue.length + entry.groupMatches.length + entry.bracketMatches.length;
+
+                const qItems = entry.queue.map(({ m, idx }) => `
+                    <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs">
+                        <div class="min-w-0 truncate">
+                            <span class="text-[9px] font-mono uppercase text-amber-400 mr-1.5">Q#${idx + 1}</span>
+                            <span class="text-white font-semibold">${m.p1}</span> <span class="text-slate-500">vs</span> <span class="text-white font-semibold">${m.p2}</span>
+                        </div>
+                        <div class="flex items-center gap-1 flex-none">
+                            <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="${targetWindow}updateQueueItemBoard(${idx}, this.value)" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-emerald-400 text-center uppercase outline-none focus:border-emerald-500">
+                            <button onclick="${targetWindow}loadFromQueue(${idx})" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white p-1 rounded transition-colors" title="Load Match"><i data-lucide="play" class="w-3 h-3"></i></button>
+                        </div>
+                    </div>
+                `).join('');
+
+                const gItems = entry.groupMatches.map(({ g, gIdx, m, mIdx }) => {
+                    const isLive = activeGroupMatchRef && activeGroupMatchRef.groupIndex === gIdx && activeGroupMatchRef.matchIndex === mIdx;
+                    return `
+                        <div class="flex items-center justify-between gap-2 bg-slate-900 border ${isLive ? 'border-emerald-500' : 'border-slate-800'} rounded-lg px-2.5 py-1.5 text-xs">
+                            <div class="min-w-0 truncate">
+                                <span class="text-[9px] font-mono uppercase text-indigo-400 mr-1.5">${g.name}</span>
+                                <span class="${m.winner === 1 ? 'text-yellow-400 font-bold' : 'text-white'}">${m.p1Name}</span> <span class="text-slate-500">vs</span> <span class="${m.winner === 2 ? 'text-yellow-400 font-bold' : 'text-white'}">${m.p2Name}</span>
+                            </div>
+                            <div class="flex items-center gap-1 flex-none">
+                                <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="${targetWindow}updateGroupMatchBoard(${gIdx}, ${mIdx}, this.value)" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-emerald-400 text-center uppercase outline-none focus:border-emerald-500">
+                                <button onclick="${targetWindow}loadGroupMatch(${gIdx}, ${mIdx})" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white p-1 rounded transition-colors" title="Load Match"><i data-lucide="play" class="w-3 h-3"></i></button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const bItems = entry.bracketMatches.map(m => {
+                    const isLive = activeBracketMatchId === m.id;
+                    const p1Label = m.p1.trim() || 'TBD';
+                    const p2Label = m.p2.trim() || 'TBD';
+                    return `
+                        <div class="flex items-center justify-between gap-2 bg-slate-900 border ${isLive ? 'border-emerald-500' : 'border-slate-800'} rounded-lg px-2.5 py-1.5 text-xs">
+                            <div class="min-w-0 truncate">
+                                <span class="text-[9px] font-mono uppercase text-emerald-400 mr-1.5">${m.round}</span>
+                                <span class="${m.winner === 1 ? 'text-yellow-400 font-bold' : 'text-white'}">${p1Label}</span> <span class="text-slate-500">vs</span> <span class="${m.winner === 2 ? 'text-yellow-400 font-bold' : 'text-white'}">${p2Label}</span>
+                            </div>
+                            <div class="flex items-center gap-1 flex-none">
+                                <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="${targetWindow}updateTournamentBoard(${m.id}, this.value)" class="w-12 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-emerald-400 text-center uppercase outline-none focus:border-emerald-500">
+                                <button onclick="${targetWindow}loadTournamentMatch(${m.id})" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white p-1 rounded transition-colors" title="Load Match"><i data-lucide="play" class="w-3 h-3"></i></button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                const emptyBoardMsg = total === 0 ? `<div class="text-[11px] text-slate-500 italic text-center py-3">No matches currently assigned to ${escapeAttr(code)}.</div>` : '';
 
                 return `
-                    <div class="flex flex-col justify-around h-full min-w-[170px] max-w-[220px]">
-                        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-widest text-center mb-1 flex items-center justify-center gap-1.5 bg-slate-950/80 py-1 rounded-lg border border-slate-800/80">
-                            <i data-lucide="layers" class="w-3 h-3 text-emerald-500"></i> ${rTitle}
+                    <div class="bg-slate-950 border ${isUnassigned ? 'border-slate-800' : 'border-emerald-500/30'} rounded-xl overflow-hidden flex flex-col">
+                        <div class="px-4 py-2.5 ${isUnassigned ? 'bg-slate-900' : 'bg-emerald-950/30'} border-b border-slate-800 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded font-mono text-xs font-black uppercase ${isUnassigned ? 'bg-slate-800 text-slate-400' : 'bg-emerald-600 text-white'}">${isUnassigned ? 'UNASSIGNED' : `BOARD ${escapeAttr(code)}`}</span>
+                                <span class="text-[10px] text-slate-400 font-bold uppercase">${total} ${total === 1 ? 'Match' : 'Matches'}</span>
+                            </div>
+                            ${!isUnassigned ? `
+                                <button onclick="${targetWindow}copyBoardRemoteLink('${escapeAttr(code)}')" class="bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/30 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors" title="Copy direct remote link for Board ${escapeAttr(code)}">
+                                    <i data-lucide="link" class="w-3 h-3"></i> Copy Remote Link
+                                </button>
+                            ` : ''}
                         </div>
-                        <div class="flex flex-col justify-around flex-grow">
-                            ${boxesHtml}
+                        <div class="p-3 flex flex-col gap-1.5 max-h-64 overflow-y-auto custom-scrollbar">
+                            ${emptyBoardMsg}
+                            ${qItems}
+                            ${gItems}
+                            ${bItems}
                         </div>
                     </div>
                 `;
             }).join('');
 
             return `
-                <div class="overflow-x-auto custom-scrollbar pb-3 pt-1">
-                    <div class="grid grid-flow-col auto-cols-fr ${colGap} items-center" style="min-width: ${minGridWidth}px;">
-                        ${columnsHtml}
+                <div class="flex flex-col gap-5">
+                    <!-- Pre-Set Automatic Board Allocation -->
+                    <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-4 flex flex-col gap-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                                    <i data-lucide="layout-grid" class="w-4 h-4 text-emerald-400"></i> Auto-Assign Boards
+                                </h3>
+                                <p class="text-[11px] text-slate-400">Pre-set how many boards your venue has. Matches in Group Stage and Knockout Tree will automatically be distributed across them.</p>
+                            </div>
+                            <label class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg cursor-pointer flex-none">
+                                <input type="checkbox" ${config.autoAssignBoards ? 'checked' : ''} onchange="${targetWindow}toggleAutoAssignBoards(this.checked)" class="w-3.5 h-3.5 accent-emerald-500 cursor-pointer">
+                                <span class="text-[11px] font-bold text-slate-200 uppercase tracking-wider">Auto-Assign</span>
+                            </label>
+                        </div>
+
+                        <div class="flex flex-wrap items-end gap-2">
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Number of Boards</label>
+                                <input type="number" id="boards-preset-count" min="0" max="64" value="${presetCount}" onchange="${targetWindow}setBoardCount(this.value)" onkeydown="if(event.key==='Enter') ${targetWindow}setBoardCount(this.value)" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-emerald-400 font-mono font-black text-center text-xs outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Label Prefix</label>
+                                <input type="text" id="boards-preset-prefix" maxlength="8" value="${escapeAttr(config.boardPrefix !== undefined ? config.boardPrefix : 'B')}" onchange="${targetWindow}setBoardPrefix(this.value)" onkeydown="if(event.key==='Enter') ${targetWindow}setBoardPrefix(this.value)" placeholder="B" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono font-bold text-center text-xs uppercase outline-none focus:border-emerald-500">
+                            </div>
+                            <button onclick="${targetWindow}setBoardCount(document.getElementById('boards-preset-count').value)" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-md">
+                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Apply &amp; Distribute
+                            </button>
+                            <button onclick="${targetWindow}clearAllMatchBoards()" class="bg-slate-800 hover:bg-red-900/50 text-slate-300 hover:text-red-300 border border-slate-700 px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="eraser" class="w-3.5 h-3.5"></i> Clear Boards
+                            </button>
+                            ${presetBoards.length > 0 ? `
+                                <div class="flex items-center gap-1 flex-wrap ml-auto">
+                                    <span class="text-[10px] font-bold text-slate-500 uppercase mr-1">Active:</span>
+                                    ${presetBoards.map(b => `<span class="px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold">${escapeAttr(b)}</span>`).join('')}
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-slate-950 border border-slate-800 rounded-xl p-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                                <i data-lucide="hash" class="w-4 h-4 text-emerald-400"></i> Multi-Board Assignment &amp; Match Setup
+                            </h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Assign matches to specific boards (e.g. B1, B2, Stage). Remotes paired with a Board Code automatically filter to that board's matches.</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-none">
+                            <span class="bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg text-[11px] font-mono text-emerald-400 font-bold">${activeBoardsCount} Boards</span>
+                            <span class="bg-slate-900 border border-slate-700 px-3 py-1 rounded-lg text-[11px] font-mono text-indigo-400 font-bold">${totalAssignedMatches} Assigned</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Add Match for a Specific Board -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Quick Add Match to Board Queue</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-[7rem_1fr_1fr_auto] gap-2">
+                            <input type="text" id="board-setup-code" placeholder="Board (B1)" value="${escapeAttr(boardSetupInputs.board)}" oninput="${targetWindow}boardSetupInputs.board = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addBoardConfiguredMatch()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-emerald-400 font-mono font-bold uppercase text-xs outline-none focus:border-emerald-500">
+                            <input type="text" id="board-setup-p1" placeholder="Player 1 Name" value="${escapeAttr(boardSetupInputs.p1)}" oninput="${targetWindow}boardSetupInputs.p1 = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addBoardConfiguredMatch()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-emerald-500">
+                            <input type="text" id="board-setup-p2" placeholder="Player 2 Name" value="${escapeAttr(boardSetupInputs.p2)}" oninput="${targetWindow}boardSetupInputs.p2 = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addBoardConfiguredMatch()" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-xs outline-none focus:border-emerald-500">
+                            <button onclick="${targetWindow}addBoardConfiguredMatch()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-md">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Add to Board
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Board Overview Cards -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        ${boardCardsHtml}
                     </div>
                 </div>
             `;
         }
 
-        function toggleGroupStagePlay(enabled) {
-            config.groupStageEnabled = !!enabled;
-            render();
-            syncToRemote();
-        }
+        function getTournamentCreatorHTML(isPopout = false) {
+            const targetWindow = isPopout ? 'window.opener.' : '';
+            const cleanSeeded = tournamentDraft.seededPlayers.map(p => p.trim()).filter(Boolean);
+            const cleanUnseeded = tournamentDraft.unseededPlayers.map(p => p.trim()).filter(Boolean);
+            const totalPlayers = cleanSeeded.length + cleanUnseeded.length;
+            const format = tournamentDraft.format || 'groups_knockout';
+            const showGroupOptions = format === 'groups_knockout' || format === 'groups_only';
+            const maxGroups = Math.max(1, Math.floor(Math.max(2, totalPlayers) / 2));
+            const effectiveGroups = Math.max(1, Math.min(maxGroups, parseInt(tournamentDraft.groupCount) || 2));
 
-        function getGroupStageHTML(isPoppedOut = false) {
-            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
-
-            if (!groups || groups.length === 0) {
-                return `
-                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-8 text-center flex flex-col items-center gap-3">
-                        <p class="text-xs text-slate-300 font-bold uppercase tracking-wider">Knockout-Only Tournament</p>
-                        <p class="text-[11px] text-slate-400 max-w-md">No Group Stage is active. Switch to <span class="text-emerald-400 font-bold">Knockout Tree</span> or configure a Group Stage tournament in <span class="text-emerald-400 font-bold">Create &amp; Seed</span>.</p>
-                        <div class="flex gap-2">
-                            <button onclick="${targetWindow}setBracketTab('bracket')" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider">View Knockout Tree</button>
-                            <button onclick="${targetWindow}setBracketTab('create')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider">Create &amp; Seed</button>
-                        </div>
-                    </div>
-                `;
+            let previewText = '';
+            if (totalPlayers < 2) {
+                previewText = 'Add at least 2 players to preview the tournament structure.';
+            } else if (format === 'knockout') {
+                const bSize = getNextPowerOf2(totalPlayers);
+                const byes = bSize - totalPlayers;
+                previewText = `Knockout Bracket of ${bSize} players (${byes} ${byes === 1 ? 'BYE' : 'BYEs'} auto-advanced for top seeds).`;
+            } else if (format === 'groups_knockout') {
+                const adv = effectiveGroups === 1 ? Math.min(4, totalPlayers) : effectiveGroups * 2;
+                const bSize = Math.max(4, getNextPowerOf2(adv));
+                previewText = `${effectiveGroups} ${effectiveGroups === 1 ? 'Group' : 'Groups'} (~${Math.ceil(totalPlayers / effectiveGroups)} per group) → Top 2 advance to ${bSize}-player Knockout.`;
+            } else {
+                previewText = `${effectiveGroups} ${effectiveGroups === 1 ? 'Group' : 'Groups'} (~${Math.ceil(totalPlayers / effectiveGroups)} per group) Round-Robin only.`;
             }
 
-            let totalPlayersInGroups = 0;
-            groups.forEach(g => totalPlayersInGroups += g.players.length);
-            const groupPlayEnabled = config.groupStageEnabled !== false;
+            const previewBuckets = (showGroupOptions && totalPlayers >= 2)
+                ? distributeSeededAndUnseededToGroups(cleanSeeded, cleanUnseeded, effectiveGroups, 'order')
+                : [];
+            const groupNames = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'];
+            const seededSet = new Set(cleanSeeded);
 
-            const topControls = `
-                <div class="mb-4 flex flex-wrap items-center justify-between bg-slate-950/70 border border-slate-800 p-3 rounded-xl gap-3">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Group Stage Setup:</span>
-                        <span class="bg-emerald-950 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold px-2.5 py-0.5 rounded-full font-mono">${groups.length} Groups • ${totalPlayersInGroups} Players</span>
+            const groupPreviewHtml = (showGroupOptions && totalPlayers >= 2) ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2">
+                    ${previewBuckets.map((bucket, idx) => `
+                        <div class="bg-slate-900 border border-slate-800 rounded-lg p-2.5">
+                            <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">Group ${groupNames[idx] || (idx + 1)} (${bucket.length})</div>
+                            <div class="flex flex-col gap-0.5">
+                                ${bucket.map(p => {
+                                    const isSeed = seededSet.has(p);
+                                    const seedNum = isSeed ? (cleanSeeded.indexOf(p) + 1) : 0;
+                                    return `<div class="text-[11px] truncate flex items-center gap-1 ${isSeed ? 'text-amber-300 font-bold' : 'text-slate-300'}">${isSeed ? `<span class="text-[9px] font-mono bg-amber-500/20 text-amber-300 px-1 rounded">#${seedNum}</span>` : `<span class="text-slate-600 text-[9px]">•</span>`} <span class="truncate">${escapeAttr(p)}</span></div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            ` : '';
+
+            const seededRowsHtml = tournamentDraft.seededPlayers.map((name, idx) => `
+                <div class="flex items-center gap-1.5 bg-slate-900 border border-amber-500/30 rounded-lg px-2 py-1.5">
+                    <select onchange="${targetWindow}setDraftPlayerSeed(${idx}, this.value)" class="w-12 bg-slate-950 border border-amber-500/40 rounded px-1 py-0.5 text-[11px] font-mono font-black text-amber-400 text-center outline-none cursor-pointer" title="Change Seed #">
+                        ${tournamentDraft.seededPlayers.map((_, sIdx) => `<option value="${sIdx + 1}" class="bg-slate-900 text-white" ${sIdx === idx ? 'selected' : ''}>#${sIdx + 1}</option>`).join('')}
+                    </select>
+                    <input type="text" value="${escapeAttr(name)}" onchange="${targetWindow}tournamentDraft.seededPlayers[${idx}] = this.value; ${targetWindow}render();" class="flex-1 min-w-0 bg-transparent text-xs text-white font-semibold outline-none focus:bg-slate-950 rounded px-1.5 py-0.5">
+                    <div class="flex items-center gap-0.5 flex-none">
+                        <button onclick="${targetWindow}moveSeededDraftPlayer(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-white disabled:opacity-20" title="Move Up"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="${targetWindow}moveSeededDraftPlayer(${idx}, 1)" ${idx === tournamentDraft.seededPlayers.length - 1 ? 'disabled' : ''} class="p-1 text-slate-400 hover:text-white disabled:opacity-20" title="Move Down"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="${targetWindow}demoteSeededToUnseeded(${idx})" class="px-1.5 py-0.5 text-[9px] font-bold uppercase bg-slate-800 hover:bg-slate-700 text-slate-300 rounded" title="Move to Unseeded">Unseed</button>
+                        <button onclick="${targetWindow}removeSeededDraftPlayer(${idx})" class="p-1 text-red-400 hover:text-red-300" title="Remove"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+            `).join('');
+
+            const unseededRowsHtml = tournamentDraft.unseededPlayers.map((name, idx) => `
+                <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5">
+                    <span class="w-5 text-center text-[10px] font-mono font-bold text-slate-500 flex-none">${idx + 1}</span>
+                    <input type="text" value="${escapeAttr(name)}" onchange="${targetWindow}tournamentDraft.unseededPlayers[${idx}] = this.value; ${targetWindow}render();" class="flex-1 min-w-0 bg-transparent text-xs text-white font-semibold outline-none focus:bg-slate-950 rounded px-1.5 py-0.5">
+                    <div class="flex items-center gap-0.5 flex-none">
+                        <button onclick="${targetWindow}promoteUnseededToSeeded(${idx})" class="px-1.5 py-0.5 text-[9px] font-bold uppercase bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded" title="Promote to Seeded">+ Seed</button>
+                        <button onclick="${targetWindow}removeUnseededDraftPlayer(${idx})" class="p-1 text-red-400 hover:text-red-300" title="Remove"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    </div>
+                </div>
+            `).join('');
+
+            return `
+                <div class="flex flex-col gap-5">
+                    <!-- Top Setup Bar -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-4">
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                                    <i data-lucide="trophy" class="w-4 h-4 text-emerald-400"></i> Create &amp; Seed Tournament
+                                </h3>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Separate <b>Seeded</b> players (placed via snake/bracket seeding) from <b>Unseeded</b> players (drawn randomly or in order).</p>
+                            </div>
+                            <div class="flex items-center gap-2 flex-none">
+                                <button onclick="${targetWindow}loadCurrentPlayersIntoDraft()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors">
+                                    <i data-lucide="import" class="w-3.5 h-3.5"></i> Load Current
+                                </button>
+                                <button onclick="${targetWindow}tournamentDraft.showBulkInput = !${targetWindow}tournamentDraft.showBulkInput; ${targetWindow}render();" class="bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors">
+                                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i> Bulk Paste
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div class="lg:col-span-2">
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Tournament Name</label>
+                                <input type="text" id="tourney-draft-name" value="${escapeAttr(tournamentDraft.name)}" oninput="${targetWindow}tournamentDraft.name = this.value" placeholder="e.g. Friday Night Open" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-semibold outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Format</label>
+                                <select onchange="${targetWindow}tournamentDraft.format = this.value; ${targetWindow}render();" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white font-bold outline-none focus:border-emerald-500 cursor-pointer">
+                                    <option value="groups_knockout" ${format === 'groups_knockout' ? 'selected' : ''}>Groups + Knockout</option>
+                                    <option value="knockout" ${format === 'knockout' ? 'selected' : ''}>Knockout Only</option>
+                                    <option value="groups_only" ${format === 'groups_only' ? 'selected' : ''}>Group Stage Only</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Unseeded Draw</label>
+                                <select onchange="${targetWindow}tournamentDraft.unseededDraw = this.value; ${targetWindow}render();" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white font-bold outline-none focus:border-emerald-500 cursor-pointer">
+                                    <option value="random" ${tournamentDraft.unseededDraw === 'random' ? 'selected' : ''}>Random Draw</option>
+                                    <option value="order" ${tournamentDraft.unseededDraw === 'order' ? 'selected' : ''}>Keep Order</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Boards (0 = Manual)</label>
+                                <input type="number" id="tourney-draft-boards" min="0" max="64" value="${config.boardCount || 0}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-emerald-400 font-mono font-bold text-center outline-none focus:border-emerald-500">
+                            </div>
+                        </div>
+
+                        ${showGroupOptions ? `
+                            <div class="flex flex-wrap items-center gap-3 bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2">
+                                <label class="text-[10px] font-bold text-slate-400 uppercase">Number of Groups:</label>
+                                <input type="number" min="1" max="${maxGroups}" value="${effectiveGroups}" onchange="${targetWindow}tournamentDraft.groupCount = Math.max(1, Math.min(16, parseInt(this.value) || 2)); ${targetWindow}render();" class="w-16 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs font-mono font-bold text-emerald-400 text-center outline-none focus:border-emerald-500">
+                                <span class="text-[11px] text-slate-400">${previewText}</span>
+                            </div>
+                        ` : `
+                            <div class="bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2 text-[11px] text-slate-300">
+                                ${previewText}
+                            </div>
+                        `}
+                    </div>
+
+                    ${tournamentDraft.showBulkInput ? `
+                        <div class="bg-slate-950 border border-indigo-500/40 rounded-xl p-4 flex flex-col gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="text-xs font-bold text-indigo-300 uppercase tracking-wider">Bulk Paste Players (one per line)</label>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] text-slate-400 font-bold uppercase">Add to:</span>
+                                    <select onchange="${targetWindow}tournamentDraft.bulkTarget = this.value;" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white font-bold outline-none cursor-pointer">
+                                        <option value="seeded" ${tournamentDraft.bulkTarget === 'seeded' ? 'selected' : ''}>Seeded Players</option>
+                                        <option value="unseeded" ${tournamentDraft.bulkTarget === 'unseeded' ? 'selected' : ''}>Unseeded Players</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <textarea id="tourney-bulk-text" rows="4" oninput="${targetWindow}tournamentDraft.bulkText = this.value" placeholder="Player 1&#10;Player 2&#10;Player 3&#10;Player 4" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs text-white font-mono outline-none focus:border-indigo-500">${escapeAttr(tournamentDraft.bulkText)}</textarea>
+                            <div class="flex justify-end gap-2">
+                                <button onclick="${targetWindow}tournamentDraft.showBulkInput = false; ${targetWindow}render();" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-bold uppercase">Cancel</button>
+                                <button onclick="${targetWindow}applyBulkDraftPlayers(false)" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-bold uppercase">Append</button>
+                                <button onclick="${targetWindow}applyBulkDraftPlayers(true)" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold uppercase">Replace List</button>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- Split Seeded & Unseeded Lists -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <!-- Seeded Column -->
+                        <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-4 flex flex-col gap-3">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                                    <i data-lucide="award" class="w-4 h-4"></i> Seeded Players (${tournamentDraft.seededPlayers.length})
+                                </h4>
+                                <span class="text-[10px] text-slate-400">Ranked #1 to #${Math.max(1, tournamentDraft.seededPlayers.length)}</span>
+                            </div>
+
+                            <div class="flex gap-1.5">
+                                <input type="text" id="draft-new-seeded" placeholder="Add seeded player..." value="${escapeAttr(tournamentDraft.newSeededName)}" oninput="${targetWindow}tournamentDraft.newSeededName = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addSeededDraftPlayer()" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-amber-500">
+                                <button onclick="${targetWindow}addSeededDraftPlayer()" class="bg-amber-600 hover:bg-amber-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold uppercase flex items-center gap-1 flex-none">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+                                </button>
+                            </div>
+
+                            <div class="flex flex-col gap-1.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                                ${tournamentDraft.seededPlayers.length === 0 ? `<div class="text-[11px] text-slate-500 italic text-center py-6">No seeded players yet. Promote unseeded players or add above.</div>` : seededRowsHtml}
+                            </div>
+                        </div>
+
+                        <!-- Unseeded Column -->
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                                    <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i> Unseeded Players (${tournamentDraft.unseededPlayers.length})
+                                </h4>
+                                <button onclick="${targetWindow}shuffleUnseededDraftPlayers()" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 px-2 py-1 rounded text-[10px] font-bold uppercase flex items-center gap-1 transition-colors" title="Shuffle Unseeded Order">
+                                    <i data-lucide="shuffle" class="w-3 h-3"></i> Shuffle
+                                </button>
+                            </div>
+
+                            <div class="flex gap-1.5">
+                                <input type="text" id="draft-new-unseeded" placeholder="Add unseeded player..." value="${escapeAttr(tournamentDraft.newUnseededName)}" oninput="${targetWindow}tournamentDraft.newUnseededName = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addUnseededDraftPlayer()" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-emerald-500">
+                                <button onclick="${targetWindow}addUnseededDraftPlayer()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold uppercase flex items-center gap-1 flex-none">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+                                </button>
+                            </div>
+
+                            <div class="flex flex-col gap-1.5 max-h-72 overflow-y-auto custom-scrollbar pr-1">
+                                ${tournamentDraft.unseededPlayers.length === 0 ? `<div class="text-[11px] text-slate-500 italic text-center py-6">No unseeded players yet.</div>` : unseededRowsHtml}
+                            </div>
+                        </div>
+                    </div>
+
+                    ${groupPreviewHtml ? `
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Live Group Placement Preview ${tournamentDraft.unseededDraw === 'random' ? '(Unseeded players will be randomly shuffled on generate)' : ''}</div>
+                            ${groupPreviewHtml}
+                        </div>
+                    ` : ''}
+
+                    <button onclick="${targetWindow}createCustomTournament()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider py-3.5 rounded-xl shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2 transition-all active:scale-[0.99]">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i> Generate Tournament (${totalPlayers} Players)
+                    </button>
+                </div>
+            `;
+        }
+
+        function getGroupStageHTML(isPopout = false) {
+            const targetWindow = isPopout ? 'window.opener.' : '';
+            const isDisabled = config.groupStageEnabled === false;
+
+            const topToolbar = `
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 pb-4 border-b border-slate-800">
+                    <div>
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider">Group Stage Play (${groups.length} Groups)</h3>
+                        <p class="text-[11px] text-slate-400">Add or remove groups and players freely. Round-robin fixtures auto-generate instantly.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <label class="flex items-center gap-2 px-3 py-1.5 rounded-lg border cursor-pointer transition-colors ${groupPlayEnabled ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-amber-950/50 border-amber-500/40 text-amber-300'}" title="Enable or disable playing matches from the Group Stage">
-                            <input type="checkbox" onchange="${targetWindow}toggleGroupStagePlay(this.checked)" ${groupPlayEnabled ? 'checked' : ''} class="w-3.5 h-3.5 accent-emerald-500 cursor-pointer">
-                            <span class="text-[11px] font-bold uppercase tracking-wider">Group Stage Play: ${groupPlayEnabled ? 'ON' : 'OFF'}</span>
+                        <label class="flex items-center gap-2 bg-slate-950 border ${isDisabled ? 'border-amber-500/40' : 'border-emerald-500/40'} px-3 py-1.5 rounded-lg cursor-pointer hover:bg-slate-900 transition-colors" title="Enable or disable Group Stage play (prevents loading group matches when off)">
+                            <input type="checkbox" ${!isDisabled ? 'checked' : ''} onchange="${targetWindow}updateConfig('groupStageEnabled', this.checked); ${targetWindow}render();" class="w-3.5 h-3.5 accent-emerald-500 cursor-pointer">
+                            <span class="text-xs font-bold uppercase tracking-wider ${isDisabled ? 'text-amber-300' : 'text-emerald-400'}">${isDisabled ? 'Disabled' : 'Enabled'}</span>
                         </label>
-                        <button onclick="${targetWindow}addGroup()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-md shadow-emerald-950/50 transition-colors">
-                            <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> Add New Group
+                        <button onclick="${targetWindow}addGroup()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-950/50">
+                            <i data-lucide="folder-plus" class="w-4 h-4"></i> Add Group
                         </button>
                     </div>
                 </div>
-                ${!groupPlayEnabled ? `
-                    <div class="mb-4 bg-amber-950/40 border border-amber-500/40 text-amber-200 rounded-xl px-4 py-2.5 text-xs flex items-center gap-2">
-                        <i data-lucide="pause-circle" class="w-4 h-4 text-amber-400 flex-none"></i>
-                        <span><strong>Group Stage Play is disabled.</strong> Group matches cannot be loaded and are skipped by Remote Load Match &amp; Next Match until turned back ON.</span>
-                    </div>
-                ` : ''}
             `;
 
-            const groupCards = groups.map((g, gIdx) => {
+            const disabledBanner = isDisabled ? `
+                <div class="mb-4 bg-amber-950/40 border border-amber-500/40 rounded-xl px-4 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-amber-400 flex-none"></i>
+                    <span><b>Group Stage Play is disabled.</b> Group matches are hidden from remotes and cannot be loaded until re-enabled.</span>
+                </div>
+            ` : '';
+
+            if (groups.length === 0) {
+                return topToolbar + disabledBanner + `<div class="text-center py-8 text-slate-400 text-sm">No groups available. Click "+ Add Group" to begin.</div>`;
+            }
+
+            const groupsHtml = groups.map((g, gIdx) => {
                 const standings = calculateGroupStandings(g);
 
-                const tableRows = standings.map((s, rank) => {
-                    const rankClass = rank < 2 ? 'text-yellow-400 font-extrabold' : 'text-slate-400';
+                const standingsRows = standings.map((s, rank) => {
+                    const isQualifying = rank < 2;
+                    const rankClass = isQualifying ? 'bg-emerald-500/20 text-emerald-400 font-black border-l-2 border-emerald-500' : 'text-slate-400';
+
                     return `
-                        <tr class="border-b border-slate-800/60 hover:bg-slate-900/50 text-xs">
-                            <td class="py-1.5 px-2 text-center font-bold ${rankClass}">${rank + 1}</td>
-                            <td class="py-1.5 px-2">
-                                <input type="text" id="group-player-${gIdx}-${s.playerIndex}" value="${s.name}" oninput="${targetWindow}updateGroupPlayerName(${gIdx}, ${s.playerIndex}, this.value)" class="bg-transparent text-white font-medium outline-none w-full focus:border-b focus:border-emerald-500">
-                            </td>
-                            <td class="py-1.5 px-2 text-center font-mono text-slate-300">${s.played}</td>
-                            <td class="py-1.5 px-2 text-center font-mono text-emerald-400 font-bold">${s.won}</td>
-                            <td class="py-1.5 px-2 text-center font-mono text-red-400">${s.lost}</td>
-                            <td class="py-1.5 px-2 text-center font-mono text-slate-400 text-[11px]">${s.legsFor}-${s.legsAgainst}</td>
-                            <td class="py-1.5 px-2 text-center font-mono ${s.legDiff > 0 ? 'text-emerald-400' : (s.legDiff < 0 ? 'text-red-400' : 'text-slate-400')} font-bold">${s.legDiff > 0 ? '+' : ''}${s.legDiff}</td>
-                            <td class="py-1.5 px-2 text-center font-mono font-black text-yellow-400 text-sm">${s.points}</td>
-                            <td class="py-1.5 px-1 text-center">
-                                <button onclick="${targetWindow}removePlayerFromGroup(${gIdx}, ${s.playerIndex})" class="text-slate-500 hover:text-red-400 p-1 transition-colors" title="Remove ${s.name}">
-                                    <i data-lucide="user-minus" class="w-3.5 h-3.5"></i>
+                        <tr class="border-b border-slate-800/60 hover:bg-slate-800/40 transition-colors">
+                            <td class="py-1.5 px-2 text-center text-xs ${rankClass}">${rank + 1}</td>
+                            <td class="py-1.5 px-2 flex items-center gap-1 min-w-0">
+                                <input type="text" value="${s.name}" onchange="${targetWindow}updateGroupPlayerName(${gIdx}, ${s.playerIndex}, this.value)" class="bg-transparent text-xs font-bold text-white outline-none w-full border-b border-transparent focus:border-emerald-500 truncate">
+                                <button onclick="${targetWindow}removePlayerFromGroup(${gIdx}, ${s.playerIndex})" class="text-slate-500 hover:text-red-400 p-0.5 rounded transition-colors flex-none" title="Remove Player">
+                                    <i data-lucide="x" class="w-3 h-3"></i>
                                 </button>
                             </td>
+                            <td class="py-1.5 px-1 text-center text-xs font-mono text-slate-300">${s.played}</td>
+                            <td class="py-1.5 px-1 text-center text-xs font-mono text-emerald-400">${s.won}</td>
+                            <td class="py-1.5 px-1 text-center text-xs font-mono text-red-400">${s.lost}</td>
+                            <td class="py-1.5 px-1 text-center text-xs font-mono text-slate-300">${s.legsFor}-${s.legsAgainst}</td>
+                            <td class="py-1.5 px-1 text-center text-xs font-mono ${s.legDiff > 0 ? 'text-emerald-400' : (s.legDiff < 0 ? 'text-red-400' : 'text-slate-400')}">${s.legDiff > 0 ? '+' : ''}${s.legDiff}</td>
+                            <td class="py-1.5 px-2 text-center text-xs font-mono font-black text-yellow-400">${s.points}</td>
                         </tr>
                     `;
                 }).join('');
 
-                const matchRows = g.matches.map((m, mIdx) => {
+                const matchesRows = g.matches.map((m, mIdx) => {
                     const isLive = activeGroupMatchRef && activeGroupMatchRef.groupIndex === gIdx && activeGroupMatchRef.matchIndex === mIdx;
-                    const liveBorder = isLive ? 'border-emerald-500 bg-emerald-950/30 ring-1 ring-emerald-500/50' : 'border-slate-800/80 bg-slate-950/80';
+                    const rowClass = isLive ? 'bg-emerald-950/40 border-emerald-500/80 shadow-md' : 'bg-slate-950/60 border-slate-800/80';
 
                     return `
-                        <div class="flex items-center justify-between border ${liveBorder} rounded-lg p-1.5 text-xs">
-                            <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                                <span class="font-medium text-slate-200 truncate w-1/2 text-right">${m.p1Name}</span>
-                                <span class="text-slate-500 text-[10px] uppercase flex-none">vs</span>
-                                <span class="font-medium text-slate-200 truncate w-1/2">${m.p2Name}</span>
+                        <div class="flex items-center justify-between gap-2 p-2 rounded-lg border ${rowClass} text-xs">
+                            <span class="truncate flex-1 text-right font-semibold ${m.winner === 1 ? 'text-yellow-400 font-bold' : 'text-slate-200'}">${m.p1Name}</span>
+                            
+                            <div class="flex items-center gap-1 flex-none">
+                                <input type="number" min="0" value="${m.p1Score}" oninput="${targetWindow}updateGroupMatchScore(${gIdx}, ${mIdx}, 'p1Score', this.value)" class="w-8 bg-slate-900 border border-slate-700 text-white text-center rounded py-0.5 font-mono font-bold outline-none focus:border-emerald-500">
+                                <span class="text-slate-500 font-bold">-</span>
+                                <input type="number" min="0" value="${m.p2Score}" oninput="${targetWindow}updateGroupMatchScore(${gIdx}, ${mIdx}, 'p2Score', this.value)" class="w-8 bg-slate-900 border border-slate-700 text-white text-center rounded py-0.5 font-mono font-bold outline-none focus:border-emerald-500">
                             </div>
 
-                            <div class="flex items-center gap-1 flex-none ml-2">
-                                <input type="text" id="group-board-${gIdx}-${mIdx}" placeholder="Brd" value="${escapeAttr(m.board || '')}" oninput="${targetWindow}updateGroupMatchBoard(${gIdx}, ${mIdx}, this.value)" class="w-10 text-center bg-slate-900 border border-slate-700 rounded text-emerald-400 font-mono font-bold uppercase text-[10px] py-0.5 outline-none focus:border-emerald-500 placeholder:text-slate-600" title="Board Code (e.g. B1)">
-                                <input type="text" id="group-score-${gIdx}-${mIdx}-p1" placeholder="0" value="${m.p1Score}" oninput="${targetWindow}updateGroupMatchScore(${gIdx}, ${mIdx}, 'p1Score', this.value)" class="w-7 text-center bg-slate-900 border border-slate-700 rounded text-emerald-400 font-mono font-bold text-xs py-0.5 outline-none">
-                                <span class="text-slate-600 font-bold">-</span>
-                                <input type="text" id="group-score-${gIdx}-${mIdx}-p2" placeholder="0" value="${m.p2Score}" oninput="${targetWindow}updateGroupMatchScore(${gIdx}, ${mIdx}, 'p2Score', this.value)" class="w-7 text-center bg-slate-900 border border-slate-700 rounded text-emerald-400 font-mono font-bold text-xs py-0.5 outline-none">
-                                
-                                <button onclick="${targetWindow}loadGroupMatch(${gIdx}, ${mIdx})" ${!groupPlayEnabled ? 'disabled' : ''} class="bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-colors flex items-center gap-0.5 shadow-sm ml-1" title="${groupPlayEnabled ? 'Load Match into Live Scoreboard' : 'Group Stage Play is disabled'}">
-                                    <i data-lucide="play" class="w-2.5 h-2.5"></i> ${isLive ? 'Live' : 'Load'}
-                                </button>
-                            </div>
+                            <span class="truncate flex-1 text-left font-semibold ${m.winner === 2 ? 'text-yellow-400 font-bold' : 'text-slate-200'}">${m.p2Name}</span>
+
+                            <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="${targetWindow}updateGroupMatchBoard(${gIdx}, ${mIdx}, this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-emerald-400 text-center uppercase outline-none focus:border-emerald-500 flex-none" title="Assign Board Code (e.g. B1)">
+
+                            <button onclick="${targetWindow}loadGroupMatch(${gIdx}, ${mIdx})" class="flex-none ${isLive ? 'bg-emerald-500 text-black' : 'bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white'} p-1.5 rounded transition-colors" title="Load Match onto Scoreboard">
+                                <i data-lucide="play" class="w-3 h-3"></i>
+                            </button>
                         </div>
                     `;
                 }).join('');
 
                 return `
-                    <div class="bg-slate-950 border border-slate-800/90 rounded-xl overflow-hidden shadow-xl flex flex-col">
-                        <div class="bg-slate-900 px-4 py-2.5 border-b border-slate-800 flex justify-between items-center gap-2">
+                    <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-xl">
+                        <div class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2 min-w-0">
-                                <div class="w-3 h-3 rounded-full bg-emerald-500 shadow-sm flex-none"></div>
-                                <h3 class="font-extrabold text-white uppercase text-sm tracking-wider truncate">${g.name}</h3>
-                                <span class="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full font-mono flex-none">${g.players.length} Players</span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-none"></span>
+                                <h3 class="text-sm font-black text-white uppercase tracking-wider truncate">${g.name}</h3>
+                                <span class="text-[10px] text-slate-400 font-mono flex-none">(${g.players.length} Players)</span>
                             </div>
                             <div class="flex items-center gap-1.5 flex-none">
-                                <div class="flex items-center bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 gap-1" title="Assign default board code for all matches in ${g.name}">
+                                <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5" title="Default board for all matches in ${g.name}">
                                     <span class="text-[9px] text-slate-400 font-bold uppercase">Brd:</span>
-                                    <input type="text" id="group-default-board-${gIdx}" placeholder="ALL" value="${escapeAttr(g.defaultBoard || '')}" oninput="${targetWindow}updateGroupDefaultBoard(${gIdx}, this.value)" class="w-10 bg-transparent text-[10px] font-mono font-bold text-emerald-400 uppercase text-center outline-none placeholder:text-slate-600">
+                                    <input type="text" value="${escapeAttr(g.defaultBoard || '')}" placeholder="ALL" onchange="${targetWindow}updateGroupDefaultBoard(${gIdx}, this.value)" class="w-10 bg-transparent text-[10px] font-mono font-bold text-emerald-400 text-center uppercase outline-none">
                                 </div>
-                                <button onclick="${targetWindow}addPlayerToGroup(${gIdx})" class="bg-slate-800 hover:bg-emerald-600 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors flex items-center gap-1 border border-slate-700" title="Add Player to ${g.name}">
-                                    <i data-lucide="user-plus" class="w-3 h-3"></i> Add
+                                <button onclick="${targetWindow}addPlayerToGroup(${gIdx})" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors" title="Add Player to ${g.name}">
+                                    <i data-lucide="user-plus" class="w-3 h-3"></i> Player
                                 </button>
-                                <button onclick="${targetWindow}removeGroup(${gIdx})" class="bg-slate-800 hover:bg-red-900/80 text-slate-400 hover:text-red-200 p-1 rounded-lg transition-colors border border-slate-700" title="Delete ${g.name}">
+                                <button onclick="${targetWindow}removeGroup(${gIdx})" class="bg-red-900/30 hover:bg-red-900/60 text-red-400 p-1 rounded-lg transition-colors" title="Remove ${g.name}">
                                     <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <div class="p-3 border-b border-slate-800/80 bg-slate-950/40">
+                        <div class="overflow-x-auto custom-scrollbar">
                             <table class="w-full text-left border-collapse">
                                 <thead>
-                                    <tr class="text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-800">
-                                        <th class="py-1 px-2 text-center">#</th>
-                                        <th class="py-1 px-2">Player</th>
-                                        <th class="py-1 px-2 text-center">P</th>
-                                        <th class="py-1 px-2 text-center">W</th>
-                                        <th class="py-1 px-2 text-center">L</th>
-                                        <th class="py-1 px-2 text-center">Legs</th>
-                                        <th class="py-1 px-2 text-center">+/-</th>
-                                        <th class="py-1 px-2 text-center">PTS</th>
-                                        <th class="py-1 px-1 text-center w-6"></th>
+                                    <tr class="bg-slate-900/50 border-b border-slate-800 text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                                        <th class="py-2 px-2 text-center w-8">#</th>
+                                        <th class="py-2 px-2">Player</th>
+                                        <th class="py-2 px-1 text-center w-8">P</th>
+                                        <th class="py-2 px-1 text-center w-8">W</th>
+                                        <th class="py-2 px-1 text-center w-8">L</th>
+                                        <th class="py-2 px-1 text-center w-14">Legs</th>
+                                        <th class="py-2 px-1 text-center w-10">+/-</th>
+                                        <th class="py-2 px-2 text-center w-10">PTS</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${tableRows}
+                                    ${standingsRows}
                                 </tbody>
                             </table>
                         </div>
 
-                        <div class="p-3 flex flex-col gap-1.5 bg-slate-900/30">
-                            <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mb-0.5 flex items-center gap-1">
-                                <i data-lucide="calendar" class="w-3 h-3 text-emerald-400"></i> Group Fixtures (${g.matches.length})
+                        <div class="p-3 bg-slate-900/30 border-t border-slate-800/80 flex flex-col gap-2">
+                            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1 flex items-center justify-between">
+                                <span>Matches & Results</span>
+                                <span class="text-slate-500 font-mono">${g.matches.length} Fixtures</span>
                             </div>
-                            ${matchRows}
+                            <div class="flex flex-col gap-1.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                                ${matchesRows}
+                            </div>
                         </div>
                     </div>
                 `;
             }).join('');
 
             return `
-                <div class="flex flex-col gap-4 pt-1">
-                    ${topControls}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        ${groupCards}
+                ${topToolbar}
+                ${disabledBanner}
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    ${groupsHtml}
+                </div>
+            `;
+        }
+
+        function getVisualBracketHTML(isPopout = false) {
+            if (!tournament || tournament.length === 0) {
+                return `<div class="text-center py-8 text-slate-400 text-sm">No knockout bracket generated yet.</div>`;
+            }
+            const roundsOrder = [];
+            const roundsMap = {};
+
+            tournament.forEach(m => {
+                if (!roundsMap[m.roundTitle]) {
+                    roundsMap[m.roundTitle] = [];
+                    roundsOrder.push(m.roundTitle);
+                }
+                roundsMap[m.roundTitle].push(m);
+            });
+
+            const columnsHtml = roundsOrder.map(roundTitle => {
+                const matches = roundsMap[roundTitle];
+                const matchesHtml = matches.map(m => renderMatchCard(m, isPopout)).join('');
+                return `
+                    <div class="flex flex-col justify-around gap-4 min-w-[270px] flex-1">
+                        <div class="text-center font-black text-emerald-400 text-xs uppercase tracking-widest pb-2 border-b border-slate-800">
+                            ${roundTitle}
+                        </div>
+                        <div class="flex flex-col justify-around flex-1 gap-6 py-2">
+                            ${matchesHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const finalMatch = tournament[tournament.length - 1];
+            const championName = finalMatch.winner === 1 ? finalMatch.p1 : (finalMatch.winner === 2 ? finalMatch.p2 : 'TBD');
+
+            return `
+                <div class="w-full overflow-x-auto custom-scrollbar pb-4" style="scrollbar-gutter: stable;">
+                    <div class="flex flex-row gap-8 min-w-max items-stretch py-2 px-1">
+                        ${columnsHtml}
+                        
+                        <div class="flex flex-col justify-center min-w-[220px] flex-1">
+                            <div class="text-center font-black text-yellow-400 text-xs uppercase tracking-widest pb-2 border-b border-slate-800 mb-6">
+                                Champion
+                            </div>
+                            <div class="bg-gradient-to-br from-yellow-900/40 via-slate-900 to-slate-900 border-2 border-yellow-500/60 rounded-2xl p-6 text-center shadow-[0_0_25px_rgba(234,179,8,0.15)] flex flex-col items-center gap-3">
+                                <div class="w-12 h-12 rounded-full bg-yellow-500/20 text-yellow-400 flex items-center justify-center border border-yellow-500/40">
+                                    <i data-lucide="trophy" class="w-6 h-6"></i>
+                                </div>
+                                <div class="text-xl font-black text-white uppercase tracking-wider truncate w-full">${championName}</div>
+                                <div class="text-[10px] text-yellow-500 font-bold uppercase tracking-widest">Tournament Winner</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `;
         }
 
-        function getBoardsConfigHTML(isPoppedOut = false) {
-            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
-            const configuredBoards = getAllConfiguredBoards();
-            const presetBoards = getPresetBoardCodes();
-            const boardCountVal = parseInt(config.boardCount) || 0;
-            const boardPrefixVal = config.boardPrefix !== undefined ? config.boardPrefix : 'B';
+        function renderMatchCard(m, isPopout = false) {
+            const targetWindow = isPopout ? 'window.opener.' : '';
+            const isLive = activeBracketMatchId === m.id;
+            const liveClass = isLive ? 'ring-2 ring-emerald-500 shadow-[0_0_20px_rgba(16,185,129,0.2)]' : 'border-slate-700/80';
 
-            const presetBadge = presetBoards.length > 0
-                ? `<span class="bg-emerald-950 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full">${presetBoards[0]}${presetBoards.length > 1 ? ` – ${presetBoards[presetBoards.length - 1]}` : ''}</span>`
-                : `<span class="bg-slate-900 text-slate-400 border border-slate-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase">Manual Mode</span>`;
-
-            const autoAssignPanelHtml = `
-                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="layout-grid" class="w-4 h-4 text-emerald-400"></i>
-                            <h3 class="text-xs font-extrabold text-white uppercase tracking-wider">Auto-Assign Board Pool</h3>
-                            ${presetBadge}
-                        </div>
-                        <div class="flex items-center gap-1">
-                            ${[0, 2, 4, 6, 8].map(n => `
-                                <button onclick="${targetWindow}setBoardCount(${n})" class="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition-colors ${boardCountVal === n ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700'}">${n === 0 ? 'Off' : `${n} Brds`}</button>
-                            `).join('')}
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col md:flex-row md:items-end gap-3">
-                        <div class="w-full md:w-36">
-                            <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Amount of Boards</label>
-                            <input type="number" id="boards-preset-count" min="0" max="64" value="${boardCountVal}" onchange="${targetWindow}setBoardCount(this.value)" onkeydown="if(event.key==='Enter') ${targetWindow}setBoardCount(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-emerald-400 font-mono font-bold text-xs outline-none focus:border-emerald-500">
-                        </div>
-                        <div class="w-full md:w-36">
-                            <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Code Prefix</label>
-                            <input type="text" id="boards-preset-prefix" placeholder="e.g. B" value="${escapeAttr(boardPrefixVal)}" oninput="${targetWindow}setBoardPrefix(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-emerald-400 font-mono font-bold uppercase text-xs outline-none focus:border-emerald-500 placeholder:text-slate-600">
-                        </div>
-                        <label class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-2 rounded-lg cursor-pointer hover:bg-slate-800/80">
-                            <input type="checkbox" onchange="${targetWindow}toggleAutoAssignBoards(this.checked)" ${config.autoAssignBoards ? 'checked' : ''} class="w-3.5 h-3.5 accent-emerald-500 cursor-pointer">
-                            <span class="text-[11px] font-bold text-slate-200 uppercase tracking-wider">Auto-Assign Groups &amp; Knockout</span>
-                        </label>
-                        <div class="flex items-center gap-2 md:ml-auto">
-                            <button onclick="${targetWindow}autoAssignBoardsToMatches(true, true)" ${boardCountVal <= 0 ? 'disabled' : ''} class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-950/50">
-                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Auto-Assign Now
-                            </button>
-                            <button onclick="${targetWindow}clearAllMatchBoards()" class="bg-red-900/40 hover:bg-red-900/60 text-red-300 border border-red-900/50 px-3 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1 transition-colors" title="Clear all board assignments">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            const quickBoardChips = configuredBoards.length > 0 ? `
-                <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                    <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Active Boards:</span>
-                    ${configuredBoards.map(b => `
-                        <button onclick="${targetWindow}boardSetupInputs.board='${escapeAttr(b)}'; ${targetWindow}render();" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-slate-700 text-[10px] font-mono font-bold uppercase transition-colors">${escapeAttr(b)}</button>
-                    `).join('')}
-                </div>
-            ` : '';
-
-            const addFormHtml = `
-                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
-                    <div class="flex flex-col md:flex-row md:items-end gap-2.5">
-                        <div class="w-full md:w-32">
-                            <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Board Code</label>
-                            <input type="text" id="boards-add-code" placeholder="e.g. B1" value="${escapeAttr(boardSetupInputs.board)}" oninput="${targetWindow}boardSetupInputs.board = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addBoardConfiguredMatch()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-emerald-400 font-mono font-bold uppercase text-xs outline-none focus:border-emerald-500">
-                        </div>
-                        <div class="flex-1">
-                            <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Player 1</label>
-                            <input type="text" id="boards-add-p1" placeholder="Player 1 Name" value="${escapeAttr(boardSetupInputs.p1)}" oninput="${targetWindow}boardSetupInputs.p1 = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addBoardConfiguredMatch()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs outline-none focus:border-emerald-500">
-                        </div>
-                        <div class="flex-1">
-                            <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Player 2</label>
-                            <input type="text" id="boards-add-p2" placeholder="Player 2 Name" value="${escapeAttr(boardSetupInputs.p2)}" oninput="${targetWindow}boardSetupInputs.p2 = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addBoardConfiguredMatch()" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs outline-none focus:border-emerald-500">
-                        </div>
-                        <button onclick="${targetWindow}addBoardConfiguredMatch()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md shadow-emerald-950/50 transition-colors flex-none">
-                            <i data-lucide="plus" class="w-4 h-4"></i> Add Match to Board
-                        </button>
-                    </div>
-                    ${quickBoardChips}
-                </div>
-            `;
-
-            const boardCards = configuredBoards.map(boardCode => {
-                const qItems = matchQueue
-                    .map((m, idx) => ({ m, idx }))
-                    .filter(item => matchesBoardCode(item.m.board, boardCode));
-
-                const gItems = groups.flatMap((g, gIdx) => (g.matches || [])
-                    .map((m, mIdx) => ({ g, gIdx, m, mIdx }))
-                    .filter(item => matchesBoardCode(item.m.board, boardCode)));
-
-                const bItems = tournament.filter(m => matchesBoardCode(m.board, boardCode));
-                const total = qItems.length + gItems.length + bItems.length;
-
-                const qRows = qItems.map(({ m, idx }) => `
-                    <div class="flex items-center justify-between bg-slate-900/70 border border-slate-800 rounded-lg p-2 text-xs gap-2">
-                        <div class="min-w-0 flex-1">
-                            <span class="text-[9px] font-mono uppercase text-indigo-400 font-bold mr-1.5">Queue #${idx + 1}</span>
-                            <span class="text-white font-semibold truncate">${m.p1} vs ${m.p2}</span>
-                        </div>
-                        <div class="flex items-center gap-1 flex-none">
-                            <input type="text" id="boardtab-q-${idx}" value="${escapeAttr(m.board || '')}" onchange="${targetWindow}updateQueueItemBoard(${idx}, this.value)" class="w-11 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono font-bold text-emerald-400 uppercase text-center outline-none" title="Reassign Board">
-                            <button onclick="${targetWindow}loadFromQueue(${idx})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase">Load</button>
-                            <button onclick="${targetWindow}removeFromQueue(${idx})" class="bg-red-900/60 hover:bg-red-700 text-white p-1 rounded" title="Remove"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
-                        </div>
-                    </div>
-                `).join('');
-
-                const gRows = gItems.map(({ g, gIdx, m, mIdx }) => `
-                    <div class="flex items-center justify-between bg-slate-900/70 border border-slate-800 rounded-lg p-2 text-xs gap-2">
-                        <div class="min-w-0 flex-1">
-                            <span class="text-[9px] font-mono uppercase text-emerald-400 font-bold mr-1.5">${g.name}</span>
-                            <span class="text-white font-semibold truncate">${m.p1Name} vs ${m.p2Name}</span>
-                        </div>
-                        <div class="flex items-center gap-1 flex-none">
-                            <input type="text" id="boardtab-g-${gIdx}-${mIdx}" value="${escapeAttr(m.board || '')}" onchange="${targetWindow}updateGroupMatchBoard(${gIdx}, ${mIdx}, this.value)" class="w-11 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono font-bold text-emerald-400 uppercase text-center outline-none" title="Reassign Board">
-                            <button onclick="${targetWindow}loadGroupMatch(${gIdx}, ${mIdx})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase">Load</button>
-                        </div>
-                    </div>
-                `).join('');
-
-                const bRows = bItems.map(m => `
-                    <div class="flex items-center justify-between bg-slate-900/70 border border-slate-800 rounded-lg p-2 text-xs gap-2">
-                        <div class="min-w-0 flex-1">
-                            <span class="text-[9px] font-mono uppercase text-amber-400 font-bold mr-1.5">${m.round}</span>
-                            <span class="text-white font-semibold truncate">${m.p1 || 'TBD'} vs ${m.p2 || 'TBD'}</span>
-                        </div>
-                        <div class="flex items-center gap-1 flex-none">
-                            <input type="text" id="boardtab-b-${m.id}" value="${escapeAttr(m.board || '')}" onchange="${targetWindow}updateTournamentBoard(${m.id}, this.value)" class="w-11 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono font-bold text-emerald-400 uppercase text-center outline-none" title="Reassign Board">
-                            <button onclick="${targetWindow}loadTournamentMatch(${m.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase">Load</button>
-                        </div>
-                    </div>
-                `).join('');
-
-                return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden shadow-xl flex flex-col">
-                        <div class="bg-slate-900 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <span class="bg-emerald-600 text-white font-mono font-black text-xs px-2.5 py-0.5 rounded-md uppercase tracking-wider">${escapeAttr(boardCode)}</span>
-                                <span class="text-xs text-slate-400 font-bold">${total} Match${total === 1 ? '' : 'es'}</span>
-                            </div>
-                            <button onclick="${targetWindow}copyBoardRemoteLink('${escapeAttr(boardCode)}')" class="bg-indigo-600/80 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1 transition-colors" title="Copy direct remote link pre-set to Board ${escapeAttr(boardCode)}">
-                                <i data-lucide="link" class="w-3 h-3"></i> Copy Remote Link
-                            </button>
-                        </div>
-                        <div class="p-3 flex flex-col gap-1.5">
-                            ${total === 0 ? '<div class="text-slate-500 text-xs text-center py-4">No matches assigned yet</div>' : (qRows + gRows + bRows)}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            const emptyBoardsMsg = configuredBoards.length === 0 ? `
-                <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-6 text-center">
-                    <p class="text-xs text-slate-300 font-bold uppercase tracking-wider mb-1">No Board Codes Configured Yet</p>
-                    <p class="text-[11px] text-slate-400">Add a match above with a Board Code (e.g. <span class="text-emerald-400 font-mono font-bold">B1</span>), or type a Board Code directly onto any Group, Knockout, or Queue match.</p>
-                </div>
-            ` : `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${boardCards}</div>`;
+            const p1WinClass = m.winner === 1 ? 'bg-yellow-500/20 border-yellow-500/60' : 'bg-slate-950/60 border-slate-800';
+            const p2WinClass = m.winner === 2 ? 'bg-yellow-500/20 border-yellow-500/60' : 'bg-slate-950/60 border-slate-800';
 
             return `
-                <div class="flex flex-col gap-4">
-                    <p class="text-xs text-slate-400 leading-relaxed">
-                        Pre-set the amount of boards below (or in the top bar) to automatically assign Group Stage and Knockout Tree matches across your boards (e.g. <span class="text-emerald-400 font-mono font-bold">B1</span>, <span class="text-emerald-400 font-mono font-bold">B2</span>), or add custom matches per board manually.
-                    </p>
-                    ${autoAssignPanelHtml}
-                    ${addFormHtml}
-                    ${emptyBoardsMsg}
-                </div>
-            `;
-        }
-
-        function getTournamentCreatorHTML(isPoppedOut = false) {
-            const targetWindow = isPoppedOut ? ((typeof window !== 'undefined' && window.opener) ? 'window.opener.' : '') : '';
-            const seededCount = tournamentDraft.seededPlayers.length;
-            const unseededCount = tournamentDraft.unseededPlayers.length;
-            const totalCount = seededCount + unseededCount;
-            const format = tournamentDraft.format || 'groups_knockout';
-            const usesGroups = format === 'groups_knockout' || format === 'groups_only';
-            const maxGroups = Math.max(1, Math.floor(Math.max(2, totalCount) / 2));
-            const numGroups = Math.max(1, Math.min(16, Math.min(maxGroups, parseInt(tournamentDraft.groupCount) || 2)));
-            const unseededDraw = tournamentDraft.unseededDraw || 'random';
-            const boardCountVal = parseInt(config.boardCount) || 0;
-
-            const generateBtnLabel = format === 'knockout'
-                ? 'Generate Knockout Tournament'
-                : (format === 'groups_only' ? 'Generate Group Stage' : 'Generate Groups & Play');
-
-            const seededRows = tournamentDraft.seededPlayers.map((pName, idx) => {
-                let seedBadgeClass = 'bg-slate-800 text-slate-300 border-slate-700';
-                if (idx === 0) seedBadgeClass = 'bg-yellow-500/20 text-yellow-300 border-yellow-500/50';
-                else if (idx === 1) seedBadgeClass = 'bg-slate-300/20 text-slate-200 border-slate-400/50';
-                else if (idx === 2 || idx === 3) seedBadgeClass = 'bg-amber-600/20 text-amber-300 border-amber-500/40';
-
-                return `
-                    <div class="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1.5">
-                        <div class="flex items-center gap-1 flex-none" title="Edit Seed # (press Enter or click away to reorder)">
-                            <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded border ${seedBadgeClass}">#</span>
-                            <input type="number" id="tourney-draft-seed-${idx}" min="1" max="${seededCount}" value="${idx + 1}" onchange="${targetWindow}setDraftPlayerSeed(${idx}, this.value)" class="w-9 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[11px] font-mono font-bold text-yellow-300 text-center outline-none focus:border-emerald-500">
-                        </div>
-                        <input type="text" id="tourney-draft-seeded-${idx}" value="${escapeAttr(pName)}" oninput="${targetWindow}tournamentDraft.seededPlayers[${idx}] = this.value" class="flex-1 min-w-0 bg-transparent text-xs text-white font-semibold px-1 py-0.5 outline-none border-b border-transparent focus:border-emerald-500">
-                        <div class="flex items-center gap-0.5 flex-none">
-                            <button onclick="${targetWindow}moveSeededDraftPlayer(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300" title="Move Seed Up">
-                                <i data-lucide="chevron-up" class="w-3 h-3"></i>
-                            </button>
-                            <button onclick="${targetWindow}moveSeededDraftPlayer(${idx}, 1)" ${idx === seededCount - 1 ? 'disabled' : ''} class="p-1 rounded bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-300" title="Move Seed Down">
-                                <i data-lucide="chevron-down" class="w-3 h-3"></i>
-                            </button>
-                            <button onclick="${targetWindow}demoteSeededToUnseeded(${idx})" class="p-1 rounded bg-indigo-900/50 hover:bg-indigo-600 text-indigo-200 hover:text-white ml-0.5" title="Move to Unseeded Players">
-                                <i data-lucide="arrow-right" class="w-3 h-3"></i>
-                            </button>
-                            <button onclick="${targetWindow}removeSeededDraftPlayer(${idx})" class="p-1 rounded bg-red-900/40 hover:bg-red-700 text-red-300 hover:text-white" title="Remove Player">
-                                <i data-lucide="x" class="w-3 h-3"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-
-            const unseededRows = tournamentDraft.unseededPlayers.map((pName, idx) => `
-                <div class="flex items-center gap-1.5 bg-slate-900/80 border border-slate-800 rounded-lg px-2 py-1.5">
-                    <button onclick="${targetWindow}promoteUnseededToSeeded(${idx})" class="p-1 rounded bg-yellow-900/40 hover:bg-yellow-600 text-yellow-300 hover:text-black flex-none" title="Move to Seeded Players">
-                        <i data-lucide="arrow-left" class="w-3 h-3"></i>
-                    </button>
-                    <input type="text" id="tourney-draft-unseeded-${idx}" value="${escapeAttr(pName)}" oninput="${targetWindow}tournamentDraft.unseededPlayers[${idx}] = this.value" class="flex-1 min-w-0 bg-transparent text-xs text-white font-semibold px-1 py-0.5 outline-none border-b border-transparent focus:border-emerald-500">
-                    <button onclick="${targetWindow}removeUnseededDraftPlayer(${idx})" class="p-1 rounded bg-red-900/40 hover:bg-red-700 text-red-300 hover:text-white flex-none" title="Remove Player">
-                        <i data-lucide="x" class="w-3 h-3"></i>
-                    </button>
-                </div>
-            `).join('');
-
-            const bulkBoxHtml = tournamentDraft.showBulkInput ? `
-                <div class="bg-slate-950 border border-emerald-500/40 rounded-xl p-3 flex flex-col gap-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-2">
-                            <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Paste Players (One Per Line)</span>
-                            <select id="tourney-draft-bulk-target" onchange="${targetWindow}tournamentDraft.bulkTarget = this.value;" class="bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-[10px] font-bold text-white uppercase outline-none">
-                                <option value="seeded" ${tournamentDraft.bulkTarget === 'seeded' ? 'selected' : ''}>Into Seeded List</option>
-                                <option value="unseeded" ${tournamentDraft.bulkTarget !== 'seeded' ? 'selected' : ''}>Into Unseeded List</option>
-                            </select>
-                        </div>
-                        <button onclick="${targetWindow}tournamentDraft.showBulkInput=false; ${targetWindow}render();" class="text-slate-400 hover:text-white text-xs"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
-                    </div>
-                    <textarea id="tourney-draft-bulk" rows="4" placeholder="Michael van Gerwen&#10;Luke Littler&#10;Luke Humphries&#10;Gerwyn Price" oninput="${targetWindow}tournamentDraft.bulkText = this.value" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white font-mono outline-none focus:border-emerald-500">${escapeAttr(tournamentDraft.bulkText)}</textarea>
-                    <div class="flex gap-2">
-                        <button onclick="${targetWindow}applyBulkDraftPlayers(true)" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider">Replace Selected List</button>
-                        <button onclick="${targetWindow}applyBulkDraftPlayers(false)" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider">Append to Selected List</button>
-                    </div>
-                </div>
-            ` : '';
-
-            return `
-                <div class="flex flex-col gap-4">
-                    <!-- Top Setup Bar: Settings + Generate -->
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
-                        <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="trophy" class="w-4 h-4 text-emerald-400"></i>
-                                <h3 class="text-xs font-extrabold text-white uppercase tracking-wider">Tournament Setup</h3>
-                            </div>
-                            <span class="bg-emerald-950 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full">${totalCount} Total • ${seededCount} Seeded • ${unseededCount} Unseeded</span>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Tournament Name</label>
-                                <input type="text" id="tourney-draft-name" placeholder="e.g. Friday Night Darts Open" value="${escapeAttr(tournamentDraft.name)}" oninput="${targetWindow}tournamentDraft.name = this.value" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-semibold outline-none focus:border-emerald-500">
-                            </div>
-                            <div>
-                                <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Format</label>
-                                <select id="tourney-draft-format" onchange="${targetWindow}tournamentDraft.format = this.value; ${targetWindow}render();" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500 cursor-pointer">
-                                    <option value="groups_knockout" ${format === 'groups_knockout' ? 'selected' : ''}>Group Stage + Knockout</option>
-                                    <option value="knockout" ${format === 'knockout' ? 'selected' : ''}>Knockout Bracket Only</option>
-                                    <option value="groups_only" ${format === 'groups_only' ? 'selected' : ''}>Group Stage Only</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-3">
-                            ${usesGroups ? `
-                                <div>
-                                    <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Groups (Max ${maxGroups})</label>
-                                    <input type="number" id="tourney-draft-groups" min="1" max="${maxGroups}" value="${numGroups}" onchange="${targetWindow}tournamentDraft.groupCount = parseInt(this.value) || 2; ${targetWindow}render();" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-emerald-400 font-mono font-bold text-xs outline-none focus:border-emerald-500">
-                                </div>
-                            ` : `
-                                <div>
-                                    <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Bracket Size</label>
-                                    <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-2 text-xs font-mono font-bold text-emerald-400">${totalCount >= 2 ? getNextPowerOf2(Math.min(64, totalCount)) : 4} Slots</div>
-                                </div>
-                            `}
-                            <div>
-                                <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Unseeded Draw</label>
-                                <select id="tourney-draft-unseeded-draw" onchange="${targetWindow}tournamentDraft.unseededDraw = this.value; ${targetWindow}render();" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500 cursor-pointer">
-                                    <option value="random" ${unseededDraw === 'random' ? 'selected' : ''}>Random</option>
-                                    <option value="order" ${unseededDraw === 'order' ? 'selected' : ''}>List Order</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Boards (Auto)</label>
-                                <input type="number" id="tourney-draft-boards" min="0" max="64" value="${boardCountVal}" oninput="${targetWindow}config.boardCount = Math.max(0, Math.min(64, parseInt(this.value) || 0)); ${targetWindow}config.autoAssignBoards = ${targetWindow}config.boardCount > 0;" onchange="${targetWindow}setBoardCount(this.value)" onkeydown="if(event.key==='Enter') ${targetWindow}setBoardCount(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-emerald-400 font-mono font-bold text-xs outline-none focus:border-emerald-500" title="0 = Manual, >0 auto-assigns boards">
-                            </div>
-                        </div>
-
-                        <div class="flex flex-wrap items-center gap-2 pt-1">
-                            <button onclick="${targetWindow}createCustomTournament()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition-colors">
-                                <i data-lucide="play-circle" class="w-4 h-4"></i> ${generateBtnLabel}
-                            </button>
-                            <button onclick="${targetWindow}tournamentDraft.showBulkInput = !${targetWindow}tournamentDraft.showBulkInput; ${targetWindow}render();" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 border border-slate-700">
-                                <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-emerald-400"></i> Paste
-                            </button>
-                            <button onclick="${targetWindow}loadCurrentPlayersIntoDraft()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2.5 rounded-xl text-[11px] font-bold uppercase tracking-wider flex items-center gap-1 border border-slate-700" title="Import players from current groups or bracket">
-                                <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-400"></i> Load Current
+                <div class="bg-slate-900 border ${liveClass} rounded-xl overflow-hidden flex flex-col shadow-lg">
+                    <div class="bg-slate-950 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">${m.round}</span>
+                        <div class="flex items-center gap-1.5 flex-none">
+                            <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="${targetWindow}updateTournamentBoard(${m.id}, this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-emerald-400 text-center uppercase outline-none focus:border-emerald-500" title="Assign Board Code (e.g. B1)">
+                            <button onclick="${targetWindow}loadTournamentMatch(${m.id})" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-colors flex items-center gap-1" title="Load Match onto Scoreboard">
+                                <i data-lucide="play" class="w-3 h-3"></i> Load
                             </button>
                         </div>
                     </div>
 
-                    ${bulkBoxHtml}
-
-                    <!-- Two Lists Side by Side: Seeded Players & Unseeded Players -->
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <!-- Seeded Players List -->
-                        <div class="bg-slate-950 border border-yellow-500/30 rounded-xl p-4 flex flex-col gap-3">
-                            <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
-                                <div class="flex items-center gap-2">
-                                    <i data-lucide="crown" class="w-4 h-4 text-yellow-400"></i>
-                                    <h3 class="text-xs font-extrabold text-yellow-300 uppercase tracking-wider">Seeded Players</h3>
-                                    <span class="bg-yellow-500/15 text-yellow-300 border border-yellow-500/40 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full">${seededCount}</span>
-                                </div>
-                                <button onclick="${targetWindow}tournamentDraft.seededPlayers = []; ${targetWindow}render();" class="bg-red-900/40 hover:bg-red-900/60 text-red-300 border border-red-900/50 px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider">Clear</button>
-                            </div>
-
-                            <p class="text-[11px] text-slate-400 -mt-1">Placed in fixed seed order (snake-seeded across groups or opposite halves of the knockout bracket).</p>
-
-                            <div class="flex gap-1.5">
-                                <input type="text" id="tourney-draft-new-seeded" placeholder="Add seeded player (Seed #${seededCount + 1})" value="${escapeAttr(tournamentDraft.newSeededName)}" oninput="${targetWindow}tournamentDraft.newSeededName = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addSeededDraftPlayer()" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-yellow-400">
-                                <button onclick="${targetWindow}addSeededDraftPlayer()" class="bg-yellow-500 hover:bg-yellow-400 text-black px-3.5 py-2 rounded-lg text-xs font-black uppercase tracking-wider flex items-center gap-1 flex-none">
-                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add
-                                </button>
-                            </div>
-
-                            <div class="flex flex-col gap-1.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
-                                ${seededCount === 0 ? '<div class="text-slate-500 text-xs text-center py-6 font-bold uppercase tracking-wider">No seeded players — all players will be drawn randomly</div>' : seededRows}
-                            </div>
+                    <div class="flex flex-col p-2 gap-1.5">
+                        <div class="flex items-center gap-1.5 p-1 rounded-lg border ${p1WinClass}">
+                            <input type="text" placeholder="TBD" value="${m.p1}" onchange="${targetWindow}updateTournament(${m.id}, 'p1', this.value)" class="flex-1 bg-transparent text-white text-xs font-bold outline-none px-1.5 py-0.5 min-w-0">
+                            <input type="number" placeholder="0" value="${m.p1Score}" oninput="${targetWindow}updateTournamentScore(${m.id}, 'p1Score', this.value)" class="w-9 bg-slate-900 border border-slate-700 text-white text-center text-xs font-mono font-bold rounded py-0.5 outline-none focus:border-emerald-500">
+                            <button onclick="${targetWindow}advanceTournament(${m.id}, 'p1')" class="bg-slate-800 hover:bg-yellow-500 hover:text-black text-slate-400 p-1 rounded transition-colors" title="Advance Player 1">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                            </button>
                         </div>
 
-                        <!-- Unseeded Players List -->
-                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col gap-3">
-                            <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
-                                <div class="flex items-center gap-2">
-                                    <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
-                                    <h3 class="text-xs font-extrabold text-white uppercase tracking-wider">Unseeded Players</h3>
-                                    <span class="bg-emerald-950 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full">${unseededCount}</span>
-                                </div>
-                                <div class="flex items-center gap-1.5">
-                                    <button onclick="${targetWindow}shuffleUnseededDraftPlayers()" class="bg-indigo-600/80 hover:bg-indigo-500 text-white px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider flex items-center gap-1" title="Shuffle unseeded player order">
-                                        <i data-lucide="shuffle" class="w-3 h-3"></i> Shuffle
-                                    </button>
-                                    <button onclick="${targetWindow}tournamentDraft.unseededPlayers = []; ${targetWindow}render();" class="bg-red-900/40 hover:bg-red-900/60 text-red-300 border border-red-900/50 px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider">Clear</button>
-                                </div>
-                            </div>
-
-                            <p class="text-[11px] text-slate-400 -mt-1">Drawn into the remaining group spots or knockout bracket slots. Use <span class="text-yellow-300 font-bold">&larr;</span> to promote a player to Seeded.</p>
-
-                            <div class="flex gap-1.5">
-                                <input type="text" id="tourney-draft-new-unseeded" placeholder="Add unseeded player" value="${escapeAttr(tournamentDraft.newUnseededName)}" oninput="${targetWindow}tournamentDraft.newUnseededName = this.value" onkeydown="if(event.key==='Enter') ${targetWindow}addUnseededDraftPlayer()" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-emerald-500">
-                                <button onclick="${targetWindow}addUnseededDraftPlayer()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wider flex items-center gap-1 flex-none">
-                                    <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Add
-                                </button>
-                            </div>
-
-                            <div class="flex flex-col gap-1.5 max-h-[340px] overflow-y-auto custom-scrollbar pr-1">
-                                ${unseededCount === 0 ? '<div class="text-slate-500 text-xs text-center py-6 font-bold uppercase tracking-wider">No unseeded players yet</div>' : unseededRows}
-                            </div>
+                        <div class="flex items-center gap-1.5 p-1 rounded-lg border ${p2WinClass}">
+                            <input type="text" placeholder="TBD" value="${m.p2}" onchange="${targetWindow}updateTournament(${m.id}, 'p2', this.value)" class="flex-1 bg-transparent text-white text-xs font-bold outline-none px-1.5 py-0.5 min-w-0">
+                            <input type="number" placeholder="0" value="${m.p2Score}" oninput="${targetWindow}updateTournamentScore(${m.id}, 'p2Score', this.value)" class="w-9 bg-slate-900 border border-slate-700 text-white text-center text-xs font-mono font-bold rounded py-0.5 outline-none focus:border-emerald-500">
+                            <button onclick="${targetWindow}advanceTournament(${m.id}, 'p2')" class="bg-slate-800 hover:bg-yellow-500 hover:text-black text-slate-400 p-1 rounded transition-colors" title="Advance Player 2">
+                                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -5256,50 +5309,40 @@
         }
 
         function getBracketSettingsHTML() {
-            const allRounds = [
-                { key: 'group', title: 'Group Stage Matches', minCount: 0 },
-                { key: 'r64', title: 'Round of 64', minCount: 64 },
-                { key: 'r32', title: 'Round of 32', minCount: 32 },
-                { key: 'r16', title: 'Round of 16', minCount: 16 },
-                { key: 'quarter', title: 'Quarter Finals', minCount: 8 },
-                { key: 'semi', title: 'Semi Finals', minCount: 4 },
-                { key: 'final', title: 'Championship Final', minCount: 2 }
+            const rounds = [
+                { key: 'group', name: 'Group Stage Matches' },
+                { key: 'r64', name: 'Round of 64' },
+                { key: 'r32', name: 'Round of 32' },
+                { key: 'r16', name: 'Round of 16' },
+                { key: 'quarter', name: 'Quarter Final' },
+                { key: 'semi', name: 'Semi Final' },
+                { key: 'final', name: 'Championship Final' }
             ];
 
-            const activeRounds = allRounds.filter(r => r.key === 'group' || r.minCount <= tournamentSize);
-
-            const cards = activeRounds.map(r => {
+            const rowsHtml = rounds.map(r => {
                 const s = roundSettings[r.key] || { startingScore: 501, legs: 3, sets: 1 };
-                const s301 = s.startingScore === 301 ? 'selected' : '';
-                const s501 = s.startingScore === 501 ? 'selected' : '';
-                const s701 = s.startingScore === 701 ? 'selected' : '';
-
                 return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col gap-4 shadow-lg">
-                        <div class="flex items-center gap-2 border-b border-slate-800 pb-3">
-                            <div class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-wider">${r.title}</h3>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center gap-3 w-full sm:w-auto">
+                            <div class="w-2 h-8 bg-emerald-500 rounded-full"></div>
+                            <span class="text-sm font-bold text-white uppercase tracking-wider">${r.name}</span>
                         </div>
-
-                        <div class="flex flex-col gap-3">
+                        <div class="grid grid-cols-3 gap-3 w-full sm:w-auto">
                             <div>
-                                <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Starting Score</label>
-                                <select onchange="updateRoundSetting('${r.key}', 'startingScore', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500 cursor-pointer">
-                                    <option value="301" ${s301}>301</option>
-                                    <option value="501" ${s501}>501</option>
-                                    <option value="701" ${s701}>701</option>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Start Score</label>
+                                <select onchange="updateRoundSetting('${r.key}', 'startingScore', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none focus:border-emerald-500 cursor-pointer">
+                                    <option value="301" ${s.startingScore === 301 ? 'selected' : ''}>301</option>
+                                    <option value="501" ${s.startingScore === 501 ? 'selected' : ''}>501</option>
+                                    <option value="701" ${s.startingScore === 701 ? 'selected' : ''}>701</option>
                                 </select>
                             </div>
-
-                            <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Legs per Set</label>
-                                    <input type="number" min="1" max="21" value="${s.legs}" onchange="updateRoundSetting('${r.key}', 'legs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
-                                </div>
-                                <div>
-                                    <label class="block text-slate-400 font-bold uppercase text-[10px] mb-1">Sets to Win</label>
-                                    <input type="number" min="1" max="13" value="${s.sets}" onchange="updateRoundSetting('${r.key}', 'sets', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs font-bold outline-none focus:border-emerald-500">
-                                </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Legs / Set</label>
+                                <input type="number" min="1" max="21" value="${s.legs}" onchange="updateRoundSetting('${r.key}', 'legs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none focus:border-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Sets to Win</label>
+                                <input type="number" min="1" max="13" value="${s.sets}" onchange="updateRoundSetting('${r.key}', 'sets', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none focus:border-emerald-500">
                             </div>
                         </div>
                     </div>
@@ -5307,13 +5350,9 @@
             }).join('');
 
             return `
-                <div class="flex flex-col gap-6">
-                    <p class="text-xs text-slate-400 leading-relaxed">
-                        Configure match rules (score, legs, and sets) for each stage. When you click <span class="text-emerald-400 font-bold">Load</span> on any group or knockout match, these rules are applied automatically.
-                    </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-                        ${cards}
-                    </div>
+                <div class="flex flex-col gap-3 max-w-4xl mx-auto">
+                    <div class="text-xs text-slate-400 mb-2">Configure default match rules (starting score, legs per set, sets to win) automatically applied when loading any Group Stage or Knockout Tree match.</div>
+                    ${rowsHtml}
                 </div>
             `;
         }
@@ -5323,45 +5362,50 @@
             const paramRoom = urlParams.get('room');
             const paramMode = urlParams.get('mode');
             const paramBoard = urlParams.get('board');
-
+            
             if (paramRoom) {
                 roomCode = paramRoom.toUpperCase();
             }
+
             if (paramBoard !== null) {
-                remoteBoardCode = normalizeBoardCode(paramBoard);
-                localStorage.setItem('dartsRemoteBoardCode', remoteBoardCode);
+                const normBoard = normalizeBoardCode(paramBoard);
+                remoteBoardCode = normBoard;
+                queueInputs.remoteBoard = normBoard;
+                localStorage.setItem('dartsRemoteBoardCode', normBoard);
+                if (paramMode === 'overlay') {
+                    config.scoreboardBoard = normBoard;
+                    localStorage.setItem('dartsScoreboardBoard', normBoard);
+                }
             }
+            
             if (paramMode === 'remote') {
                 isRemoteMode = true;
-            } else if (paramMode === 'overlay' || paramMode === 'tv' || paramMode === 'scoreboard') {
+            } else if (paramMode === 'overlay') {
                 isOverlayMode = true;
             }
 
-            const modalRoomCode = document.getElementById('modal-room-code');
-            if (modalRoomCode) {
-                modalRoomCode.value = roomCode;
-            }
+            const btnCancel = document.getElementById('btn-confirm-cancel');
+            if (btnCancel) btnCancel.addEventListener('click', () => toggleConfirm(false));
+            
+            const btnYes = document.getElementById('btn-confirm-yes');
+            if (btnYes) btnYes.addEventListener('click', executeReset);
+            
+            const btnAlert = document.getElementById('btn-alert-ok');
+            if (btnAlert) btnAlert.addEventListener('click', () => toggleAlert(false));
+            
+            const customHostInput = document.getElementById('custom-host-url');
+            if (customHostInput) customHostInput.value = config.customHostUrl;
 
-            const btnCancelConfirm = document.getElementById('btn-confirm-cancel');
-            const btnYesConfirm = document.getElementById('btn-confirm-yes');
-            const btnAlertOk = document.getElementById('btn-alert-ok');
-
-            if (btnCancelConfirm) btnCancelConfirm.onclick = () => toggleConfirm(false);
-            if (btnYesConfirm) btnYesConfirm.onclick = executeReset;
-            if (btnAlertOk) btnAlertOk.onclick = () => toggleAlert(false);
+            const rgb = hexToRgb(config.colors.indicator);
+            document.documentElement.style.setProperty('--indicator-color', rgb);
 
             setupKeyboard();
-            setChroma(config.chromaColor);
-            updateConfig('color-indicator', config.colors.indicator);
-
             listenToRemoteRoom();
             listenToLocalBroadcast();
             render();
         }
 
-        window.onload = function() {
-            init();
-        };
+        document.addEventListener('DOMContentLoaded', init);
     </script>
 </body>
 </html>
