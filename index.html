@@ -2059,33 +2059,37 @@
                 csvContent += "=== TOURNAMENT KNOCKOUT TREE ===\n";
                 csvContent += "Round,Match ID,Player 1,P1 Score,P2 Score,Player 2,Winner,Next Match\n";
                 tournament.forEach(m => {
-                    let winnerName = "-";
-                    if (m.winner === 1) winnerName = m.p1;
-                    else if (m.winner === 2) winnerName = m.p2;
-
-                    csvContent += `"${m.round}","Match #${m.id + 1}","${m.p1 || ''}","${m.p1Score || ''}","${m.p2Score || ''}","${m.p2 || ''}","${winnerName}","${m.nextMatch !== null ? 'Match #' + (m.nextMatch + 1) : 'Final'}"\n`;
+                    const winner = m.winner === 1 ? m.p1 : (m.winner === 2 ? m.p2 : "");
+                    const nextM = (m.nextMatch !== null && tournament[m.nextMatch]) ? tournament[m.nextMatch].round : "";
+                    csvContent += `"${m.round}",${m.id},"${m.p1}","${m.p1Score}","${m.p2Score}","${m.p2}","${winner}","${nextM}"\n`;
                 });
-
-                if (groups && groups.length > 0) {
-                    csvContent += "\n=== GROUP STAGE STANDINGS ===\n";
-                    csvContent += "Group,Rank,Player,Played,Won,Lost,Legs,Leg Diff,Points\n";
-                    groups.forEach(g => {
-                        const standings = calculateGroupStandings(g);
-                        standings.forEach((s, rank) => {
-                            csvContent += `"${g.name}",${rank + 1},"${s.name}",${s.played},${s.won},${s.lost},"${s.legsFor}-${s.legsAgainst}",${s.legDiff},${s.points}\n`;
-                        });
-                    });
-                }
-
-                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const encodedUri = encodeURI("data:text/csv;charset=utf-8," + csvContent);
                 const link = document.createElement("a");
-                const url = URL.createObjectURL(blob);
-                link.setAttribute("href", url);
+                link.setAttribute("href", encodedUri);
                 link.setAttribute("download", `Darts_Tournament_${dateStr}.csv`);
                 document.body.appendChild(link);
                 link.click();
-                document.body.removeChild(link);
+                link.remove();
             }
+        }
+
+        function getActiveMatchBoard() {
+            if (activeBracketMatchId !== null && tournament[activeBracketMatchId]) {
+                return normalizeBoardCode(tournament[activeBracketMatchId].board);
+            }
+            if (activeGroupMatchRef !== null && groups[activeGroupMatchRef.groupIndex]) {
+                const g = groups[activeGroupMatchRef.groupIndex];
+                const m = g && g.matches ? g.matches[activeGroupMatchRef.matchIndex] : null;
+                if (m) return normalizeBoardCode(m.board || g.defaultBoard);
+            }
+            return normalizeBoardCode(config.scoreboardBoard || '');
+        }
+
+        function shouldApplyIncomingSync(data) {
+            const targetBoard = normalizeBoardCode(config.scoreboardBoard);
+            if (!isOverlayMode || !targetBoard) return true;
+            const incomingBoard = normalizeBoardCode(data.activeBoard || (data.config && data.config.scoreboardBoard) || '');
+            return matchesBoardCode(incomingBoard, targetBoard);
         }
 
         function listenToRemoteRoom() {
@@ -2114,9 +2118,14 @@
                         try {
                             const data = JSON.parse(message.toString());
                             if (data.sender === myClientId) return;
+                            if (!shouldApplyIncomingSync(data)) return;
 
                             if (data.gameState) gameState = data.gameState;
-                            if (data.config) config = data.config;
+                            if (data.config) {
+                                const lockedBoard = isOverlayMode ? config.scoreboardBoard : undefined;
+                                config = data.config;
+                                if (lockedBoard) config.scoreboardBoard = lockedBoard;
+                            }
                             if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
                             if (data.tournament) tournament = data.tournament;
                             if (data.losersTournament) losersTournament = data.losersTournament;
@@ -2160,9 +2169,14 @@
                     localChannel.onmessage = (event) => {
                         const data = event.data;
                         if (!data || data.sender === myClientId) return;
+                        if (!shouldApplyIncomingSync(data)) return;
 
                         if (data.gameState) gameState = data.gameState;
-                        if (data.config) config = data.config;
+                        if (data.config) {
+                            const lockedBoard = isOverlayMode ? config.scoreboardBoard : undefined;
+                            config = data.config;
+                            if (lockedBoard) config.scoreboardBoard = lockedBoard;
+                        }
                         if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
                         if (data.tournament) tournament = data.tournament;
                         if (data.losersTournament) losersTournament = data.losersTournament;
@@ -2182,6 +2196,7 @@
         function syncToRemote() {
             const syncPayload = {
                 sender: myClientId,
+                activeBoard: getActiveMatchBoard(),
                 gameState,
                 config,
                 inputBuffer,
