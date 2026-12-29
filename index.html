@@ -265,7 +265,7 @@
         let config = {
             startingScore: 501,
             legsPerSet: 3,
-            setsToWin: 2,
+            setsToWin: 1,
             tvMode: true,
             showCheckouts: true,
             showRemoteCheckouts: true,
@@ -554,6 +554,12 @@
                 const b = normalizeBoardCode(m.board);
                 if (b) set.add(b);
             });
+            if (losersTournament && losersTournament.length > 0) {
+                losersTournament.forEach(m => {
+                    const b = normalizeBoardCode(m.board);
+                    if (b) set.add(b);
+                });
+            }
             return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
         }
 
@@ -622,6 +628,23 @@
                 });
             }
 
+            // 3. Auto-assign Losers Bracket matches round by round (skip BYE matches)
+            if (config.losersBracketEnabled && losersTournament && losersTournament.length > 0) {
+                const lRoundCounters = {};
+                losersTournament.forEach(m => {
+                    const p1Up = (m.p1 || '').trim().toUpperCase();
+                    const p2Up = (m.p2 || '').trim().toUpperCase();
+                    if (p1Up === 'BYE' || p2Up === 'BYE') {
+                        m.board = '';
+                        return;
+                    }
+                    const rKey = m.roundKey || m.roundTitle || 'round';
+                    const idxInRound = lRoundCounters[rKey] || 0;
+                    lRoundCounters[rKey] = idxInRound + 1;
+                    m.board = boards[idxInRound % numBoards];
+                });
+            }
+
             if (shouldRender) render();
             if (shouldSync) syncToRemote();
         }
@@ -676,8 +699,14 @@
             r32: { startingScore: 501, legs: 3, sets: 1 },
             r16: { startingScore: 501, legs: 3, sets: 1 },
             quarter: { startingScore: 501, legs: 3, sets: 1 },
-            semi: { startingScore: 501, legs: 3, sets: 2 },
-            final: { startingScore: 501, legs: 5, sets: 3 }
+            semi: { startingScore: 501, legs: 3, sets: 1 },
+            final: { startingScore: 501, legs: 5, sets: 1 },
+            losers_r64: { startingScore: 501, legs: 3, sets: 1 },
+            losers_r32: { startingScore: 501, legs: 3, sets: 1 },
+            losers_r16: { startingScore: 501, legs: 3, sets: 1 },
+            losers_quarter: { startingScore: 501, legs: 3, sets: 1 },
+            losers_semi: { startingScore: 501, legs: 3, sets: 1 },
+            losers_final: { startingScore: 501, legs: 3, sets: 1 }
         };
 
         function generateRoomCode() {
@@ -845,46 +874,81 @@
                 });
             }
 
-            const newMatches = [];
-            for (let i = 0; i < group.players.length; i++) {
-                for (let j = i + 1; j < group.players.length; j++) {
-                    const p1 = group.players[i];
-                    const p2 = group.players[j];
-                    const matchKey = `${p1} vs ${p2}`;
-                    const existing = oldMatchesMap.get(matchKey);
+            // Generate pairs using round-robin circle method and balance who is Player 1 (throws for bull first)
+            const pairs = [];
+            const n = group.players.length;
+            if (n >= 2) {
+                const slots = [];
+                for (let i = 0; i < n; i++) slots.push(i);
+                if (n % 2 === 1) slots.push(-1); // dummy bye for odd player count
+                const m = slots.length;
+                const numRounds = m - 1;
+                const half = m / 2;
+                const p1Count = new Array(n).fill(0);
 
-                    if (existing && existing.p1Name === p1 && existing.p2Name === p2) {
-                        existing.p1Index = i;
-                        existing.p2Index = j;
-                        if (existing.board === undefined) existing.board = group.defaultBoard || '';
-                        newMatches.push(existing);
-                    } else if (existing && existing.p1Name === p2 && existing.p2Name === p1) {
-                        newMatches.push({
-                            id: existing.id || `g_${groupIdx}_${i}_${j}`,
-                            p1Index: i,
-                            p2Index: j,
-                            p1Name: p1,
-                            p2Name: p2,
-                            p1Score: existing.p2Score,
-                            p2Score: existing.p1Score,
-                            winner: existing.winner === 1 ? 2 : (existing.winner === 2 ? 1 : null),
-                            board: existing.board !== undefined ? existing.board : (group.defaultBoard || '')
-                        });
-                    } else {
-                        newMatches.push({
-                            id: `g_${groupIdx}_${i}_${j}_${Math.random().toString(36).substring(2,6)}`,
-                            p1Index: i,
-                            p2Index: j,
-                            p1Name: p1,
-                            p2Name: p2,
-                            p1Score: '',
-                            p2Score: '',
-                            winner: null,
-                            board: group.defaultBoard || ''
-                        });
+                for (let r = 0; r < numRounds; r++) {
+                    for (let k = 0; k < half; k++) {
+                        const a = slots[k];
+                        const b = slots[m - 1 - k];
+                        if (a !== -1 && b !== -1) {
+                            let first, second;
+                            if (p1Count[a] < p1Count[b]) {
+                                first = a; second = b;
+                            } else if (p1Count[b] < p1Count[a]) {
+                                first = b; second = a;
+                            } else if (r % 2 === 1) {
+                                first = b; second = a;
+                            } else {
+                                first = a; second = b;
+                            }
+                            p1Count[first]++;
+                            pairs.push([first, second]);
+                        }
                     }
+                    // Rotate all slots except the first one
+                    const last = slots.pop();
+                    slots.splice(1, 0, last);
                 }
             }
+
+            const newMatches = [];
+            pairs.forEach(([i, j]) => {
+                const p1 = group.players[i];
+                const p2 = group.players[j];
+                const matchKey = `${p1} vs ${p2}`;
+                const existing = oldMatchesMap.get(matchKey);
+
+                if (existing && existing.p1Name === p1 && existing.p2Name === p2) {
+                    existing.p1Index = i;
+                    existing.p2Index = j;
+                    if (existing.board === undefined) existing.board = group.defaultBoard || '';
+                    newMatches.push(existing);
+                } else if (existing && existing.p1Name === p2 && existing.p2Name === p1) {
+                    newMatches.push({
+                        id: existing.id || `g_${groupIdx}_${i}_${j}`,
+                        p1Index: i,
+                        p2Index: j,
+                        p1Name: p1,
+                        p2Name: p2,
+                        p1Score: existing.p2Score,
+                        p2Score: existing.p1Score,
+                        winner: existing.winner === 1 ? 2 : (existing.winner === 2 ? 1 : null),
+                        board: existing.board !== undefined ? existing.board : (group.defaultBoard || '')
+                    });
+                } else {
+                    newMatches.push({
+                        id: `g_${groupIdx}_${i}_${j}_${Math.random().toString(36).substring(2,6)}`,
+                        p1Index: i,
+                        p2Index: j,
+                        p1Name: p1,
+                        p2Name: p2,
+                        p1Score: '',
+                        p2Score: '',
+                        winner: null,
+                        board: group.defaultBoard || ''
+                    });
+                }
+            });
             group.matches = newMatches;
         }
 
@@ -3130,6 +3194,13 @@
             syncToRemote();
         }
 
+        function updateLosersBoard(matchId, value) {
+            if (!losersTournament[matchId]) return;
+            losersTournament[matchId].board = normalizeBoardCode(value);
+            render();
+            syncToRemote();
+        }
+
         function updateTournamentScore(matchId, slot, value) {
             const match = tournament[matchId];
             if (!match) return;
@@ -3247,7 +3318,8 @@
             gameState.p2Name = match.p2;
             config.matchTitle = match.round;
 
-            const rSettings = roundSettings[match.roundKey] || { startingScore: 501, legs: 3, sets: 1 };
+            const settingsKey = match.isLosers ? `losers_${match.roundKey}` : match.roundKey;
+            const rSettings = roundSettings[settingsKey] || roundSettings.losers || { startingScore: 501, legs: 3, sets: 1 };
             config.startingScore = rSettings.startingScore;
             config.legsPerSet = rSettings.legs;
             config.setsToWin = rSettings.sets;
@@ -5399,6 +5471,7 @@
         }
 
         function getVisualBracketHTML(isPopout = false) {
+            const targetWindow = isPopout ? 'window.opener.' : '';
             if (!tournament || tournament.length === 0) {
                 return `<div class="text-center py-8 text-slate-400 text-sm">No knockout bracket generated yet.</div>`;
             }
@@ -5449,6 +5522,9 @@
                         <div class="bg-slate-900 border border-amber-500/30 rounded-xl overflow-hidden flex flex-col shadow-lg">
                             <div class="bg-slate-950 px-3 py-1.5 flex items-center justify-between gap-2 border-b border-slate-800">
                                 <span class="text-[10px] font-bold text-amber-400 uppercase tracking-wider truncate">${m.round}</span>
+                                <div class="flex items-center gap-1.5 flex-none">
+                                    <input type="text" value="${escapeAttr(m.board || '')}" placeholder="Brd" onchange="${targetWindow}updateLosersBoard(${m.id}, this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-[10px] font-mono text-amber-400 text-center uppercase outline-none focus:border-amber-500" title="Assign Board Code (e.g. B1)">
+                                </div>
                             </div>
                             <div class="flex flex-col p-2 gap-1.5">
                                 <div class="flex items-center gap-1.5 p-1 rounded-lg border ${m.winner === 1 ? 'bg-yellow-500/20 border-yellow-500/60' : 'bg-slate-950/60 border-slate-800'}">
@@ -5559,50 +5635,100 @@
         }
 
         function getBracketSettingsHTML() {
-            const rounds = [
-                { key: 'group', name: 'Group Stage Matches' },
-                { key: 'r64', name: 'Round of 64' },
-                { key: 'r32', name: 'Round of 32' },
-                { key: 'r16', name: 'Round of 16' },
-                { key: 'quarter', name: 'Quarter Final' },
-                { key: 'semi', name: 'Semi Final' },
-                { key: 'final', name: 'Championship Final' }
+            const sections = [
+                {
+                    title: 'Group Stage',
+                    icon: 'users',
+                    titleColor: 'text-emerald-400',
+                    borderColor: 'border-emerald-500/20',
+                    barColor: 'bg-emerald-500',
+                    focusColor: 'focus:border-emerald-500',
+                    rounds: [
+                        { key: 'group', name: 'Group Stage Matches' }
+                    ]
+                },
+                {
+                    title: 'Winners Bracket',
+                    icon: 'trophy',
+                    titleColor: 'text-blue-400',
+                    borderColor: 'border-blue-500/20',
+                    barColor: 'bg-blue-500',
+                    focusColor: 'focus:border-blue-500',
+                    rounds: [
+                        { key: 'r64', name: 'Round of 64' },
+                        { key: 'r32', name: 'Round of 32' },
+                        { key: 'r16', name: 'Round of 16' },
+                        { key: 'quarter', name: 'Quarter Final' },
+                        { key: 'semi', name: 'Semi Final' },
+                        { key: 'final', name: 'Championship Final' }
+                    ]
+                },
+                {
+                    title: 'Losers Bracket',
+                    icon: 'shield-alert',
+                    titleColor: 'text-amber-400',
+                    borderColor: 'border-amber-500/20',
+                    barColor: 'bg-amber-500',
+                    focusColor: 'focus:border-amber-500',
+                    rounds: [
+                        { key: 'losers_r64', name: 'Losers Round of 64' },
+                        { key: 'losers_r32', name: 'Losers Round of 32' },
+                        { key: 'losers_r16', name: 'Losers Round of 16' },
+                        { key: 'losers_quarter', name: 'Losers Quarter Final' },
+                        { key: 'losers_semi', name: 'Losers Semi Final' },
+                        { key: 'losers_final', name: 'Losers Final' }
+                    ]
+                }
             ];
 
-            const rowsHtml = rounds.map(r => {
-                const s = roundSettings[r.key] || { startingScore: 501, legs: 3, sets: 1 };
-                return `
-                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-                        <div class="flex items-center gap-3 w-full sm:w-auto">
-                            <div class="w-2 h-8 bg-emerald-500 rounded-full"></div>
-                            <span class="text-sm font-bold text-white uppercase tracking-wider">${r.name}</span>
+            const sectionsHtml = sections.map(section => {
+                const rowsHtml = section.rounds.map(r => {
+                    const s = roundSettings[r.key] || { startingScore: 501, legs: 3, sets: 1 };
+                    return `
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div class="flex items-center gap-3 w-full sm:w-auto">
+                                <div class="w-2 h-8 ${section.barColor} rounded-full"></div>
+                                <span class="text-sm font-bold text-white uppercase tracking-wider">${r.name}</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-3 w-full sm:w-auto">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Start Score</label>
+                                    <select onchange="updateRoundSetting('${r.key}', 'startingScore', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none ${section.focusColor} cursor-pointer">
+                                        <option value="301" ${s.startingScore === 301 ? 'selected' : ''}>301</option>
+                                        <option value="501" ${s.startingScore === 501 ? 'selected' : ''}>501</option>
+                                        <option value="701" ${s.startingScore === 701 ? 'selected' : ''}>701</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Legs / Set</label>
+                                    <input type="number" min="1" max="21" value="${s.legs}" onchange="updateRoundSetting('${r.key}', 'legs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none ${section.focusColor}">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Sets to Win</label>
+                                    <input type="number" min="1" max="13" value="${s.sets}" onchange="updateRoundSetting('${r.key}', 'sets', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none ${section.focusColor}">
+                                </div>
+                            </div>
                         </div>
-                        <div class="grid grid-cols-3 gap-3 w-full sm:w-auto">
-                            <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Start Score</label>
-                                <select onchange="updateRoundSetting('${r.key}', 'startingScore', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none focus:border-emerald-500 cursor-pointer">
-                                    <option value="301" ${s.startingScore === 301 ? 'selected' : ''}>301</option>
-                                    <option value="501" ${s.startingScore === 501 ? 'selected' : ''}>501</option>
-                                    <option value="701" ${s.startingScore === 701 ? 'selected' : ''}>701</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Legs / Set</label>
-                                <input type="number" min="1" max="21" value="${s.legs}" onchange="updateRoundSetting('${r.key}', 'legs', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none focus:border-emerald-500">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Sets to Win</label>
-                                <input type="number" min="1" max="13" value="${s.sets}" onchange="updateRoundSetting('${r.key}', 'sets', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-white text-xs font-bold outline-none focus:border-emerald-500">
-                            </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-slate-900/50 border ${section.borderColor} rounded-2xl p-4 flex flex-col gap-3">
+                        <div class="flex items-center gap-2 pb-2 border-b border-slate-800">
+                            <i data-lucide="${section.icon}" class="w-4 h-4 ${section.titleColor}"></i>
+                            <h3 class="text-xs font-black ${section.titleColor} uppercase tracking-widest">${section.title}</h3>
+                        </div>
+                        <div class="flex flex-col gap-2.5">
+                            ${rowsHtml}
                         </div>
                     </div>
                 `;
             }).join('');
 
             return `
-                <div class="flex flex-col gap-3 max-w-4xl mx-auto">
-                    <div class="text-xs text-slate-400 mb-2">Configure default match rules (starting score, legs per set, sets to win) automatically applied when loading any Group Stage or Knockout Tree match.</div>
-                    ${rowsHtml}
+                <div class="flex flex-col gap-5 max-w-4xl mx-auto">
+                    <div class="text-xs text-slate-400">Configure default match rules (starting score, legs per set, sets to win) automatically applied when loading any Group Stage, Winners Bracket, or Losers Bracket match.</div>
+                    ${sectionsHtml}
                 </div>
             `;
         }
