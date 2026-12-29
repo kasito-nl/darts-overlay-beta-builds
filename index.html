@@ -373,6 +373,7 @@
         let activeBracketMatchId = null;
         let activeLosersMatchId = null;
         let activeGroupMatchRef = null; // { groupIndex: number, matchIndex: number }
+        let activeMatchBoard = '';
         let tournamentSize = 8;
         let losersTournament = [];
         let qrCodeInstance = null;
@@ -399,7 +400,24 @@
             config.scoreboardBoard = normalized;
             localStorage.setItem('dartsScoreboardBoard', normalized);
             render();
-            syncToRemote();
+        }
+
+        function canLoadBoardOnScoreboard(matchBoard) {
+            const board = normalizeBoardCode(matchBoard);
+            if (isRemoteMode) {
+                const rBoard = normalizeBoardCode(remoteBoardCode);
+                if (rBoard && board && !matchesBoardCode(board, rBoard)) {
+                    toggleAlert(true, `This match is assigned to Board ${board}. This remote is set to Board ${rBoard}.`);
+                    return false;
+                }
+                return true;
+            }
+            const lockedBoard = normalizeBoardCode(config.scoreboardBoard);
+            if (lockedBoard && board && !matchesBoardCode(board, lockedBoard)) {
+                toggleAlert(true, `This match is assigned to Board ${board}. This scoreboard is set to Board ${lockedBoard}.`);
+                return false;
+            }
+            return true;
         }
 
         function escapeAttr(val) {
@@ -1096,8 +1114,12 @@
             const match = group.matches[matchIdx];
             if (!match) return;
 
+            const matchBoard = normalizeBoardCode(match.board || group.defaultBoard);
+            if (!canLoadBoardOnScoreboard(matchBoard)) return;
+
             activeGroupMatchRef = { groupIndex: groupIdx, matchIndex: matchIdx };
             activeBracketMatchId = null;
+            activeMatchBoard = normalizeBoardCode(matchBoard || (isRemoteMode ? remoteBoardCode : config.scoreboardBoard));
 
             gameState.p1Name = match.p1Name;
             gameState.p2Name = match.p2Name;
@@ -2075,21 +2097,57 @@
 
         function getActiveMatchBoard() {
             if (activeBracketMatchId !== null && tournament[activeBracketMatchId]) {
-                return normalizeBoardCode(tournament[activeBracketMatchId].board);
+                const b = normalizeBoardCode(tournament[activeBracketMatchId].board);
+                if (b) return b;
             }
             if (activeGroupMatchRef !== null && groups[activeGroupMatchRef.groupIndex]) {
                 const g = groups[activeGroupMatchRef.groupIndex];
                 const m = g && g.matches ? g.matches[activeGroupMatchRef.matchIndex] : null;
-                if (m) return normalizeBoardCode(m.board || g.defaultBoard);
+                if (m) {
+                    const b = normalizeBoardCode(m.board || g.defaultBoard);
+                    if (b) return b;
+                }
             }
+            if (activeMatchBoard) return normalizeBoardCode(activeMatchBoard);
+            if (isRemoteMode) return normalizeBoardCode(remoteBoardCode);
             return normalizeBoardCode(config.scoreboardBoard || '');
         }
 
         function shouldApplyIncomingSync(data) {
-            const targetBoard = normalizeBoardCode(config.scoreboardBoard);
-            if (!isOverlayMode || !targetBoard) return true;
-            const incomingBoard = normalizeBoardCode(data.activeBoard || (data.config && data.config.scoreboardBoard) || '');
+            const targetBoard = isRemoteMode
+                ? normalizeBoardCode(remoteBoardCode)
+                : normalizeBoardCode(config.scoreboardBoard);
+            if (!targetBoard) return true;
+            const incomingBoard = normalizeBoardCode(data.activeBoard || '');
             return matchesBoardCode(incomingBoard, targetBoard);
+        }
+
+        function applyIncomingSync(data) {
+            const lockedBoard = normalizeBoardCode(config.scoreboardBoard);
+            const applyLiveMatch = shouldApplyIncomingSync(data);
+
+            // Always keep shared tournament structure/results in sync
+            if (data.tournament) tournament = data.tournament;
+            if (data.losersTournament) losersTournament = data.losersTournament;
+            if (data.groups) groups = data.groups;
+            if (data.tournamentSize) tournamentSize = data.tournamentSize;
+            if (data.roundSettings) roundSettings = data.roundSettings;
+            if (data.matchQueue) matchQueue = data.matchQueue;
+
+            if (applyLiveMatch) {
+                if (data.gameState) gameState = data.gameState;
+                if (data.config) {
+                    config = data.config;
+                    config.scoreboardBoard = lockedBoard;
+                }
+                if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
+                if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
+                if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
+                if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
+                if (data.activeMatchBoard !== undefined) activeMatchBoard = normalizeBoardCode(data.activeMatchBoard);
+            }
+
+            render();
         }
 
         function listenToRemoteRoom() {
@@ -2118,25 +2176,7 @@
                         try {
                             const data = JSON.parse(message.toString());
                             if (data.sender === myClientId) return;
-                            if (!shouldApplyIncomingSync(data)) return;
-
-                            if (data.gameState) gameState = data.gameState;
-                            if (data.config) {
-                                const lockedBoard = isOverlayMode ? config.scoreboardBoard : undefined;
-                                config = data.config;
-                                if (lockedBoard) config.scoreboardBoard = lockedBoard;
-                            }
-                            if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
-                            if (data.tournament) tournament = data.tournament;
-                            if (data.losersTournament) losersTournament = data.losersTournament;
-                            if (data.groups) groups = data.groups;
-                            if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
-                            if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
-                            if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
-                            if (data.tournamentSize) tournamentSize = data.tournamentSize;
-                            if (data.roundSettings) roundSettings = data.roundSettings;
-                            if (data.matchQueue) matchQueue = data.matchQueue;
-                            render();
+                            applyIncomingSync(data);
                         } catch(e) {
                             console.error("MQTT parse error", e);
                         }
@@ -2169,25 +2209,7 @@
                     localChannel.onmessage = (event) => {
                         const data = event.data;
                         if (!data || data.sender === myClientId) return;
-                        if (!shouldApplyIncomingSync(data)) return;
-
-                        if (data.gameState) gameState = data.gameState;
-                        if (data.config) {
-                            const lockedBoard = isOverlayMode ? config.scoreboardBoard : undefined;
-                            config = data.config;
-                            if (lockedBoard) config.scoreboardBoard = lockedBoard;
-                        }
-                        if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
-                        if (data.tournament) tournament = data.tournament;
-                        if (data.losersTournament) losersTournament = data.losersTournament;
-                        if (data.groups) groups = data.groups;
-                        if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
-                        if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
-                        if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
-                        if (data.tournamentSize) tournamentSize = data.tournamentSize;
-                        if (data.roundSettings) roundSettings = data.roundSettings;
-                        if (data.matchQueue) matchQueue = data.matchQueue;
-                        render();
+                        applyIncomingSync(data);
                     };
                 } catch(e) {}
             }
@@ -2197,6 +2219,7 @@
             const syncPayload = {
                 sender: myClientId,
                 activeBoard: getActiveMatchBoard(),
+                activeMatchBoard: getActiveMatchBoard(),
                 gameState,
                 config,
                 inputBuffer,
@@ -2971,11 +2994,15 @@
 
         function loadFromQueue(index) {
             const match = matchQueue[index];
+            if (!match) return;
+            const matchBoard = normalizeBoardCode(match.board);
+            if (!canLoadBoardOnScoreboard(matchBoard)) return;
             gameState.p1Name = match.p1;
             gameState.p2Name = match.p2;
             matchQueue.splice(index, 1);
             activeBracketMatchId = null;
             activeGroupMatchRef = null;
+            activeMatchBoard = normalizeBoardCode(matchBoard || (isRemoteMode ? remoteBoardCode : config.scoreboardBoard));
             remoteLoadModalOpen = false;
             executeReset();
         }
@@ -3102,11 +3129,15 @@
             const match = tournament[matchId];
             if (!match) return;
 
+            const matchBoard = normalizeBoardCode(match.board);
+            if (!canLoadBoardOnScoreboard(matchBoard)) return;
+
             if (!match.p1 || !match.p1.trim()) match.p1 = "Player 1";
             if (!match.p2 || !match.p2.trim()) match.p2 = "Player 2";
 
             activeBracketMatchId = matchId;
             activeGroupMatchRef = null;
+            activeMatchBoard = normalizeBoardCode(matchBoard || (isRemoteMode ? remoteBoardCode : config.scoreboardBoard));
             gameState.p1Name = match.p1;
             gameState.p2Name = match.p2;
             config.matchTitle = match.round;
@@ -5489,7 +5520,7 @@
                 remoteBoardCode = normBoard;
                 queueInputs.remoteBoard = normBoard;
                 localStorage.setItem('dartsRemoteBoardCode', normBoard);
-                if (paramMode === 'overlay') {
+                if (paramMode !== 'remote') {
                     config.scoreboardBoard = normBoard;
                     localStorage.setItem('dartsScoreboardBoard', normBoard);
                 }
