@@ -1218,6 +1218,71 @@
                 applySeededPlayersToKnockout(seededAdvancers, 'snake');
             }
 
+            if (config.losersBracketEnabled) {
+                const nonQualifiers = [];
+                groups.forEach(g => {
+                    const standings = calculateGroupStandings(g);
+                    standings.slice(2).forEach((s, idx) => {
+                        if (s && s.name) {
+                            nonQualifiers.push({ ...s, groupRank: idx + 3 });
+                        }
+                    });
+                });
+
+                nonQualifiers.sort((a, b) =>
+                    (a.groupRank - b.groupRank) ||
+                    (b.points - a.points) ||
+                    (b.legDiff - a.legDiff) ||
+                    (b.legsFor - a.legsFor)
+                );
+
+                activeLosersMatchId = null;
+
+                if (nonQualifiers.length > 0) {
+                    const cleanLosers = nonQualifiers.slice(0, 64).map(s => s.name);
+                    const losersSize = Math.max(2, getNextPowerOf2(cleanLosers.length));
+                    losersTournament = generateTournament(losersSize);
+                    losersTournament.forEach(m => {
+                        m.round = `Losers ${m.round}`;
+                        m.roundTitle = `Losers ${m.roundTitle}`;
+                        m.isLosers = true;
+                    });
+
+                    const lFirstRoundKey = losersTournament[0].roundKey;
+                    const lR1Matches = losersTournament.filter(m => m.roundKey === lFirstRoundKey);
+                    const lSlots = getBracketSeedSlots(losersSize);
+
+                    lR1Matches.forEach((m, idx) => {
+                        const s1 = lSlots[idx * 2];
+                        const s2 = lSlots[idx * 2 + 1];
+                        m.p1 = cleanLosers[s1 - 1] || 'BYE';
+                        m.p2 = cleanLosers[s2 - 1] || 'BYE';
+                        m.p1Score = '';
+                        m.p2Score = '';
+                        m.winner = null;
+                    });
+
+                    // Auto-advance BYEs in losers bracket
+                    lR1Matches.forEach(m => {
+                        const p1Bye = !m.p1 || m.p1.toUpperCase() === 'BYE';
+                        const p2Bye = !m.p2 || m.p2.toUpperCase() === 'BYE';
+                        if (p1Bye && !p2Bye) {
+                            m.winner = 2;
+                            if (m.nextMatch !== null && losersTournament[m.nextMatch]) {
+                                losersTournament[m.nextMatch][m.nextSlot] = m.p2;
+                            }
+                        } else if (p2Bye && !p1Bye) {
+                            m.winner = 1;
+                            if (m.nextMatch !== null && losersTournament[m.nextMatch]) {
+                                losersTournament[m.nextMatch][m.nextSlot] = m.p1;
+                            }
+                        }
+                    });
+                } else {
+                    losersTournament = [];
+                }
+            }
+
             if (config.autoAssignBoards && (parseInt(config.boardCount) || 0) > 0) {
                 autoAssignBoardsToMatches(false, false);
             }
@@ -1225,7 +1290,13 @@
             config.bracketActiveTab = 'bracket';
             render();
             syncToRemote();
-            toggleAlert(true, `Top 2 players from all ${groups.length} groups (${numAdvancing} players) seeded into Knockout Bracket!`);
+            const losersCount = (config.losersBracketEnabled && losersTournament.length > 0)
+                ? groups.reduce((acc, g) => acc + Math.max(0, calculateGroupStandings(g).length - 2), 0)
+                : 0;
+            const msg = losersCount > 0
+                ? `Top 2 from all ${groups.length} groups (${numAdvancing} players) seeded into Knockout Bracket, and remaining ${losersCount} sent to Losers Bracket!`
+                : `Top 2 players from all ${groups.length} groups (${numAdvancing} players) seeded into Knockout Bracket!`;
+            toggleAlert(true, msg);
         }
 
         function generateTournament(numPlayers) {
@@ -1797,46 +1868,51 @@
                 const workbook = XLSX.utils.book_new();
 
                 // -------------------------------------------------------------
-                // 1. VISUAL TOURNAMENT TREE (KNOCKOUT BRACKET)
+                // 1. VISUAL TOURNAMENT TREE (KNOCKOUT BRACKET) & LOSERS BRACKET
                 // -------------------------------------------------------------
-                const treeGrid = [];
-                const treeMerges = [];
+                const baseTourneyTitle = (config.footerText || "DARTS TOURNAMENT").toUpperCase();
 
-                function setTreeCell(r, c, val) {
-                    while (treeGrid.length <= r) treeGrid.push([]);
-                    while (treeGrid[r].length <= c) treeGrid[r].push("");
-                    treeGrid[r][c] = (val !== undefined && val !== null) ? val : "";
-                }
+                function appendBracketSheet(matches, sheetName, titleSuffix, subtitle, championHeading) {
+                    if (!matches || matches.length === 0) return;
 
-                function mergeTreeCells(startR, startC, endR, endC) {
-                    treeMerges.push({
-                        s: { r: startR, c: startC },
-                        e: { r: endR, c: endC }
-                    });
-                }
+                    const treeGrid = [];
+                    const treeMerges = [];
 
-                // Title Block
-                const tourneyTitle = (config.footerText || "DARTS TOURNAMENT").toUpperCase() + " - TOURNAMENT TREE";
-                setTreeCell(0, 0, tourneyTitle);
-                setTreeCell(1, 0, `${tournamentSize}-Player Knockout Stage | Win Condition: ${config.matchTitle}`);
-                mergeTreeCells(0, 0, 0, 6);
-                mergeTreeCells(1, 0, 1, 6);
-
-                // Collect distinct rounds in tournament order
-                const roundKeys = [];
-                tournament.forEach(m => {
-                    if (!roundKeys.includes(m.roundTitle)) {
-                        roundKeys.push(m.roundTitle);
+                    function setTreeCell(r, c, val) {
+                        while (treeGrid.length <= r) treeGrid.push([]);
+                        while (treeGrid[r].length <= c) treeGrid[r].push("");
+                        treeGrid[r][c] = (val !== undefined && val !== null) ? val : "";
                     }
-                });
 
-                if (roundKeys.length > 0) {
+                    function mergeTreeCells(startR, startC, endR, endC) {
+                        treeMerges.push({
+                            s: { r: startR, c: startC },
+                            e: { r: endR, c: endC }
+                        });
+                    }
+
+                    // Title Block
+                    setTreeCell(0, 0, `${baseTourneyTitle} - ${titleSuffix}`);
+                    setTreeCell(1, 0, subtitle);
+                    mergeTreeCells(0, 0, 0, 6);
+                    mergeTreeCells(1, 0, 1, 6);
+
+                    // Collect distinct rounds in tournament order
+                    const roundKeys = [];
+                    matches.forEach(m => {
+                        if (!roundKeys.includes(m.roundTitle)) {
+                            roundKeys.push(m.roundTitle);
+                        }
+                    });
+
+                    if (roundKeys.length === 0) return;
+
                     const midRows = {};
                     const startRow = 4;
                     const slotHeight = 4;
 
-                    // Round 0 (Opening Knockout Round)
-                    const r0Matches = tournament.filter(m => m.roundTitle === roundKeys[0]);
+                    // Round 0 (Opening Round)
+                    const r0Matches = matches.filter(m => m.roundTitle === roundKeys[0]);
                     midRows[0] = [];
                     for (let i = 0; i < r0Matches.length; i++) {
                         midRows[0].push(startRow + (i * slotHeight) + 1);
@@ -1862,7 +1938,7 @@
 
                     // Render Matches in Tree Structure
                     roundKeys.forEach((rTitle, rIdx) => {
-                        const rMatches = tournament.filter(m => m.roundTitle === rTitle);
+                        const rMatches = matches.filter(m => m.roundTitle === rTitle);
                         const rCol = rIdx * 3;
 
                         rMatches.forEach((m, mIdx) => {
@@ -1904,7 +1980,7 @@
                         ? midRows[roundKeys.length - 1][0]
                         : startRow + 2;
 
-                    const finalMatch = tournament.find(m => m.roundTitle === roundKeys[roundKeys.length - 1]);
+                    const finalMatch = matches.find(m => m.roundTitle === roundKeys[roundKeys.length - 1]);
                     let champName = "TBD";
                     if (finalMatch) {
                         if (finalMatch.winner === 1 && finalMatch.p1) champName = finalMatch.p1.trim();
@@ -1915,7 +1991,7 @@
                     setTreeCell(finalMid, champCol - 1, "═►");
 
                     // Champion Display Card
-                    setTreeCell(finalMid - 1, champCol, "╔════ 🏆 TOURNAMENT CHAMPION ════╗");
+                    setTreeCell(finalMid - 1, champCol, championHeading);
                     setTreeCell(finalMid, champCol, champName !== "TBD" ? "★ " + champName.toUpperCase() : "★ TBD");
                     setTreeCell(finalMid + 1, champCol, champName !== "TBD" ? "Champion Winner" : "In Progress");
 
@@ -1932,7 +2008,27 @@
                     treeCols.push({ wch: 32 });     // Champion card
                     treeWorksheet['!cols'] = treeCols;
 
-                    XLSX.utils.book_append_sheet(workbook, treeWorksheet, "Tournament Tree");
+                    XLSX.utils.book_append_sheet(workbook, treeWorksheet, sheetName);
+                }
+
+                appendBracketSheet(
+                    tournament,
+                    "Tournament Tree",
+                    "TOURNAMENT TREE",
+                    `${tournamentSize}-Player Knockout Stage | Win Condition: ${config.matchTitle}`,
+                    "╔════ 🏆 TOURNAMENT CHAMPION ════╗"
+                );
+
+                if (config.losersBracketEnabled && losersTournament && losersTournament.length > 0) {
+                    const losersFirstRound = losersTournament[0].roundTitle;
+                    const losersSize = losersTournament.filter(m => m.roundTitle === losersFirstRound).length * 2;
+                    appendBracketSheet(
+                        losersTournament,
+                        "Losers Bracket",
+                        "LOSERS BRACKET",
+                        `${losersSize}-Player Losers Bracket | Win Condition: ${config.matchTitle}`,
+                        "╔════ 🏆 LOSERS CHAMPION ════╗"
+                    );
                 }
 
                 // -------------------------------------------------------------
@@ -2085,6 +2181,15 @@
                     const nextM = (m.nextMatch !== null && tournament[m.nextMatch]) ? tournament[m.nextMatch].round : "";
                     csvContent += `"${m.round}",${m.id},"${m.p1}","${m.p1Score}","${m.p2Score}","${m.p2}","${winner}","${nextM}"\n`;
                 });
+                if (config.losersBracketEnabled && losersTournament && losersTournament.length > 0) {
+                    csvContent += "\n=== LOSERS BRACKET ===\n";
+                    csvContent += "Round,Match ID,Player 1,P1 Score,P2 Score,Player 2,Winner,Next Match\n";
+                    losersTournament.forEach(m => {
+                        const winner = m.winner === 1 ? m.p1 : (m.winner === 2 ? m.p2 : "");
+                        const nextM = (m.nextMatch !== null && losersTournament[m.nextMatch]) ? losersTournament[m.nextMatch].round : "";
+                        csvContent += `"${m.round}",${m.id},"${m.p1}","${m.p1Score}","${m.p2Score}","${m.p2}","${winner}","${nextM}"\n`;
+                    });
+                }
                 const encodedUri = encodeURI("data:text/csv;charset=utf-8," + csvContent);
                 const link = document.createElement("a");
                 link.setAttribute("href", encodedUri);
@@ -3436,9 +3541,6 @@
             if (gameState.matchWinner) {
                 bottomBarClasses = 'bg-gradient-to-r from-yellow-500 via-yellow-400 to-yellow-500 border-t-2 border-yellow-200 h-12';
                 bottomBarContent = `<div class="text-black text-xl font-black uppercase tracking-widest drop-shadow-md py-1 animate-pulse">${winnerName} WINS THE MATCH!</div>`;
-            } else if (gameState.bust) {
-                bottomBarClasses = 'bg-red-950/90 border-t-2 border-red-500 h-10';
-                bottomBarContent = `<div class="text-red-300 text-base sm:text-lg font-mono font-bold uppercase tracking-wider animate-pulse flex items-center gap-2"><i data-lucide="alert-octagon" class="w-5 h-5 text-red-400"></i> BUST! Next turn: ${gameState.currentPlayer === 1 ? gameState.p1Name : gameState.p2Name}</div>`;
             } else if (isCheckout) {
                 bottomBarClasses = 'bg-slate-900 border-t-2 border-emerald-500/50 h-10';
                 bottomBarContent = `<div class="text-white text-lg font-mono font-bold animate-pulse">Checkout: <span class="text-yellow-400">${hint}</span></div>`;
@@ -3451,7 +3553,7 @@
 
             const showSetsHeader = showSets ? '<div class="text-center">Sets</div>' : '';
             const showLegsHeader = showLegs ? '<div class="text-center">Legs</div>' : '';
-            const footerBorderClass = (!isCheckout && !gameState.matchWinner && !gameState.bust) ? 'rounded-b-xl' : '';
+            const footerBorderClass = (!isCheckout && !gameState.matchWinner) ? 'rounded-b-xl' : '';
             
             const p1SetsHtml = showSets ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p1Sets + '</div>' : '';
             const p1LegsHtml = showLegs ? '<div class="tv-style-score flex items-center justify-center font-bold text-4xl border-l border-black/20" style="' + scoreStyle + '">' + gameState.p1Legs + '</div>' : '';
