@@ -2282,17 +2282,49 @@
             return normalizeBoardCode(config.scoreboardBoard || '');
         }
 
+        function getIncomingMatchBoard(data) {
+            if (!data || typeof data !== 'object') return '';
+            const directBoard = normalizeBoardCode(data.activeBoard || data.activeMatchBoard || data.boardCode || '');
+            if (directBoard) return directBoard;
+
+            const tList = Array.isArray(data.tournament) ? data.tournament : tournament;
+            if (data.activeBracketMatchId !== undefined && data.activeBracketMatchId !== null && tList[data.activeBracketMatchId]) {
+                const b = normalizeBoardCode(tList[data.activeBracketMatchId].board);
+                if (b) return b;
+            }
+
+            const lList = Array.isArray(data.losersTournament) ? data.losersTournament : losersTournament;
+            if (data.activeLosersMatchId !== undefined && data.activeLosersMatchId !== null && lList[data.activeLosersMatchId]) {
+                const b = normalizeBoardCode(lList[data.activeLosersMatchId].board);
+                if (b) return b;
+            }
+
+            const gList = Array.isArray(data.groups) ? data.groups : groups;
+            if (data.activeGroupMatchRef && gList[data.activeGroupMatchRef.groupIndex]) {
+                const g = gList[data.activeGroupMatchRef.groupIndex];
+                const m = g && g.matches ? g.matches[data.activeGroupMatchRef.matchIndex] : null;
+                if (m) {
+                    const b = normalizeBoardCode(m.board || g.defaultBoard);
+                    if (b) return b;
+                }
+            }
+
+            return '';
+        }
+
         function shouldApplyIncomingSync(data) {
             const targetBoard = isRemoteMode
                 ? normalizeBoardCode(remoteBoardCode)
                 : normalizeBoardCode(config.scoreboardBoard);
             if (!targetBoard) return true;
-            const incomingBoard = normalizeBoardCode(data.activeBoard || '');
+            const incomingBoard = getIncomingMatchBoard(data);
             return matchesBoardCode(incomingBoard, targetBoard);
         }
 
         function applyIncomingSync(data) {
+            if (!data || typeof data !== 'object') return;
             const lockedBoard = normalizeBoardCode(config.scoreboardBoard);
+            const incomingBoard = getIncomingMatchBoard(data);
             const applyLiveMatch = shouldApplyIncomingSync(data);
 
             // Always keep shared tournament structure/results in sync
@@ -2306,14 +2338,32 @@
             if (applyLiveMatch) {
                 if (data.gameState) gameState = data.gameState;
                 if (data.config) {
-                    config = data.config;
+                    const prevColors = config.colors || {
+                        headerBg: '#0f0f0f',
+                        headerText: '#ffffff',
+                        playerBg: '#e2e2e2',
+                        playerText: '#000000',
+                        scoreBg: '#d60000',
+                        scoreText: '#ffffff',
+                        indicator: '#16a34a'
+                    };
+                    config = {
+                        ...config,
+                        ...data.config,
+                        colors: {
+                            ...prevColors,
+                            ...(data.config.colors || {})
+                        }
+                    };
                     config.scoreboardBoard = lockedBoard;
                 }
                 if (data.inputBuffer !== undefined) inputBuffer = data.inputBuffer;
                 if (data.activeBracketMatchId !== undefined) activeBracketMatchId = data.activeBracketMatchId;
                 if (data.activeLosersMatchId !== undefined) activeLosersMatchId = data.activeLosersMatchId;
                 if (data.activeGroupMatchRef !== undefined) activeGroupMatchRef = data.activeGroupMatchRef;
-                if (data.activeMatchBoard !== undefined) activeMatchBoard = normalizeBoardCode(data.activeMatchBoard);
+                if (data.activeMatchBoard !== undefined || incomingBoard) {
+                    activeMatchBoard = normalizeBoardCode(data.activeMatchBoard !== undefined ? data.activeMatchBoard : incomingBoard);
+                }
             }
 
             render();
